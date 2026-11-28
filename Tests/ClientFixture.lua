@@ -6,6 +6,7 @@ local function widget()
     for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetClampedToScreen", "SetBackdrop",
         "SetBackdropColor", "SetWidth", "SetJustifyH" }) do f[method] = noop end
     function f:SetSize(w, h) self.w, self.h = w, h end
+    function f:SetHeight(h) self.h = h end
     function f:GetWidth() return self.w or 1600 end
     function f:GetHeight() return self.h or 900 end
     function f:GetEffectiveScale() return 1 end
@@ -16,6 +17,10 @@ local function widget()
     function f:RegisterEvent(event) self.events[event] = true end
     function f:UnregisterEvent(event) self.events[event] = nil end
     function f:SetText(text) self.text = text end
+    function f:GetStringHeight()
+        local _, breaks = self.text:gsub("\n", "")
+        return (breaks + 1) * 12
+    end
     function f:SetEnabled(value) self.enabled = value end
     function f:Hide() self.shown = false end
     function f:Show() self.shown = true end
@@ -24,7 +29,7 @@ end
 
 return function(locale, saved)
     local env = { ns = {}, calls = 0, browses = 0, pages = 0, ready = true, full = true, rows = {}, items = {},
-        catalog = {}, loads = {}, now = 1700000000, region = "EU", npc = "Alliance", faction = "Alliance",
+        catalog = {}, loads = {}, now = 1700000000, uptime = 37, region = "EU", npc = "Alliance", faction = "Alliance",
         rules = {}, frames = {} }
     MarketSenseDB, MarketSenseLastHouse = saved, nil
     Enum = { GameRule = { RPRuleset = 1, PvPRuleset = 2, HardcoreRuleset = 3 },
@@ -39,7 +44,7 @@ return function(locale, saved)
         return env.faction
     end
     C_GameRules = { IsGameRuleActive = function(rule) return env.rules[rule] or false end }
-    GetTime = function() return env.now end
+    GetTime = function() return env.uptime end
     GetServerTime = function() return math.floor(env.now) end
     debugprofilestop = function() return 0 end
     date, BreakUpLargeNumbers = os.date, tostring
@@ -115,9 +120,11 @@ return function(locale, saved)
         end
     end
     function env:tick(dt)
-        self.now = self.now + (dt or 0.3)
+        dt = dt or 0.3
+        self.now = self.now + dt
+        self.uptime = self.uptime + dt
         local callback = self.frames[1].scripts.OnUpdate
-        if callback then callback(self.frames[1], dt or 0.3) end
+        if callback then callback(self.frames[1], dt) end
     end
     function env:begin()
         self:event("AUCTION_HOUSE_SHOW")

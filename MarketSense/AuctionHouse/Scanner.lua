@@ -1,7 +1,8 @@
 local _, ns = ...
 local Scanner = { opened = false }
 ns.Scanner = Scanner
-local requestInterval, responseTimeout, cacheTimeout = 900, 120, 45
+local localRequestInterval, responseTimeout, cacheTimeout = 900, 120, 45
+local pendingExternalRequestAt
 
 local function finish(result)
     Scanner.resultMarket = Scanner.job.market
@@ -32,20 +33,31 @@ end
 
 function Scanner.blocker()
     if not Scanner.opened then return "closed" end
-    if not ns.Storage.db then return "schema" end
-    if not ns.Client.available() then return "api" end
-    if not Scanner.market then return "marketUnknown" end
     if Scanner.job then return Scanner.job.phase end
-    if ns.Catalog.filtered then return "filtered" end
-    if Scanner.disabled or not C_AuctionHouse.IsThrottledMessageSystemReady() then return "busy" end
-    local last = ns.Storage.db.lastRequestAt
-    local age = last and GetServerTime() - last
-    if age and age >= 0 and age < requestInterval then return "recent" end
+    if not ns.Storage.db then return "schema" end
+    local last = ns.Storage.db.lastManualRequestAt
+    local remaining = 0
+    if last then
+        local now = GetServerTime()
+        if now > 0 and last > now then
+            ns.Storage.db.lastManualRequestAt = nil
+        elseif now > 0 then
+            remaining = math.max(0, localRequestInterval - (now - last))
+        end
+    end
+    if Scanner.disabled then return "apiDisabled", remaining end
+    if not ns.Client.available() then return "api", remaining end
+    if not Scanner.market then return "marketUnknown", remaining end
+    local channel = ns.Client.channelBlocker()
+    if channel then return channel, remaining end
+    if ns.Catalog.filtered then return "filtered", remaining end
+    if remaining > 0 then return "localCooldown", remaining end
 end
 
 function Scanner.observeRequest()
-    if ns.Storage.db then ns.Storage.db.lastRequestAt = GetServerTime() end
-    if Scanner.job and not Scanner.calling then finish("otherRequest") end
+    if Scanner.calling then return end
+    pendingExternalRequestAt = GetTime()
+    Scanner.cancel("otherRequest")
 end
 
 function Scanner.start()
@@ -57,8 +69,10 @@ function Scanner.start()
     Scanner.calling = true
     local ok = pcall(C_AuctionHouse.ReplicateItems)
     Scanner.calling = false
-    if not ok then finish("requestError") return false end
-    ns.Storage.db.lastRequestAt = GetServerTime()
+    if not ok then Scanner.cancel("requestError") return false end
+    -- A normal API return records dispatch. Only the completed worker publishes a scan.
+    local sentAt = GetServerTime()
+    if sentAt > 0 then ns.Storage.db.lastManualRequestAt = sentAt end
     return true
 end
 
@@ -132,9 +146,14 @@ end
 
 function Scanner.received()
     local job = Scanner.job
+    local externalStart = pendingExternalRequestAt
+    pendingExternalRequestAt = nil
     if not job or job.phase ~= "waiting" then return end
+    -- The event carries no request ID. Never publish an ambiguous first reply.
+    if externalStart and job.start - externalStart < responseTimeout then finish("overlap") return end
     local ok, total = pcall(C_AuctionHouse.GetNumReplicateItems)
-    if not ok or not ns.integer(total) then finish("invalidRows") return end
+    if not ok then finish("readError") return end
+    if not ns.integer(total) then finish("invalidRows") return end
     job.total, job.resolved = total, 0
     job.receivedAt, job.phase = GetServerTime(), "reading"
     job.browseState, job.catalogDeadline = "first", GetTime() + responseTimeout
@@ -158,7 +177,8 @@ function Scanner.tick()
     ns.Catalog.tick(job)
     if not Scanner.job or (job.nextRead and GetTime() < job.nextRead) then return end
     local ok, count = pcall(C_AuctionHouse.GetNumReplicateItems)
-    if not ok or count ~= job.total then finish("changed") return end
+    if not ok then finish("readError") return end
+    if count ~= job.total then finish("changed") return end
     job.sliceEnd = debugprofilestop() + 3
     local resumed, reason = coroutine.resume(job.worker)
     if not resumed then
@@ -170,5 +190,5 @@ end
 
 function Scanner.disable()
     Scanner.disabled = true
-    if Scanner.job then finish("busy") end
+    Scanner.cancel("apiDisabled")
 end

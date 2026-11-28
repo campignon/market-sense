@@ -53,9 +53,12 @@ function Catalog.page(failed)
     local job = ns.Scanner.job
     if not job or job.browseState ~= "waiting" then return end
     if failed then ns.Scanner.cancel("catalogError") return end
-    if C_AuctionHouse.HasFullBrowseResults() then
-        job.catalog = C_AuctionHouse.GetBrowseResults()
-        if type(job.catalog) ~= "table" then ns.Scanner.cancel("catalogError") return end
+    local ok, full = pcall(C_AuctionHouse.HasFullBrowseResults)
+    if not ok or type(full) ~= "boolean" then ns.Scanner.cancel("catalogError") return end
+    if full then
+        local fetched, rows = pcall(C_AuctionHouse.GetBrowseResults)
+        if not fetched or type(rows) ~= "table" then ns.Scanner.cancel("catalogError") return end
+        job.catalog = rows
         job.browseState = nil
     else
         job.browseState = "more"
@@ -65,7 +68,10 @@ end
 function Catalog.tick(job)
     if not job.browseState then return end
     if GetTime() >= job.catalogDeadline then ns.Scanner.cancel("catalogError") return end
-    if job.browseState == "waiting" or not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
+    if job.browseState == "waiting" then return end
+    local channel = ns.Client.channelBlocker()
+    if channel == "readinessUnknown" then ns.Scanner.cancel(channel) return end
+    if channel then return end
     local first = job.browseState == "first"
     Catalog.sending, job.browseState = true, "waiting"
     local ok

@@ -21,7 +21,7 @@ Le marché d’un personnage correspond à l’HV visitée pendant l’interacti
 ## Limites à connaître
 
 - **Un scan peut être écarté malgré une réponse du serveur.** Des mesures sur Forever ont mis en évidence des lots de marchandises absents de la réplication. MarketSense confronte les quantités au catalogue complet. En cas d’écart, y compris si le marché a bougé entre les deux lectures, l’ancien instantané reste disponible. Sur un marché très actif, plusieurs tentatives peuvent échouer pour cette raison. [Observation dans AuctionDB](https://github.com/mooreatv/AuctionDB/pull/82)
-- MarketSense espace de 15 minutes les demandes de réplication qu’il observe. L’API ne donne pas l’heure garantie du prochain scan serveur. La vérification emprunte le catalogue natif et cède la place à une recherche du joueur.
+- MarketSense espace ses propres demandes manuelles de 15 minutes et affiche le temps local restant, y compris après `/reload`. Un scan lancé par un autre addon laisse le premier clic disponible dès que le canal de l’HV est prêt. Blizzard peut encore limiter la réplication. L’API Forever ne fournit pas de décompte pour cette limite. Si la demande reste sans réponse, le panneau le signale. [API de l’HV de Forever](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua)
 - Une variante irrésolue, un catalogue incomplet ou un changement d’HV peut empêcher la publication. Les infobulles distinguent l’absence d’instantané, l’absence d’offre et une variante inconnue. Le prix marchand reste masqué quand le client ne permet pas de confirmer une valeur de rachat positive.
 - Les prix décrivent les achats immédiats affichés au moment du relevé. La vente effective peut se faire à un autre prix.
 
@@ -47,7 +47,7 @@ La suite charge le TOC de production pour les tests d’intégration. Elle véri
 - [ ] Tester un bien très échangé. En cas d’écart de quantité, vérifier le message et l’intégrité du précédent scan. Vérifier que la consultation native, un changement de recherche et la fermeture de l’HV restent possibles pendant l’attente, la lecture et la vérification.
 - [ ] Après un succès, comparer deux équipements de même ID avec des suffixes différents. Vérifier un objet lié au ramassage et un exemplaire désormais lié d’un objet échangeable.
 - [ ] Quitter l’HV et vérifier sacs, équipement, butin, récompenses de quête, lien du chat et résultat de l’HV. Tester une infobulle épinglée, un changement rapide d’objet et une comparaison d’équipement.
-- [ ] Recharger l’interface puis se reconnecter. Contrôler les prix, la date du dernier succès et le blocage après une demande récente, y compris en présence d’un autre addon d’HV.
+- [ ] Avec un autre addon qui scanne à l’ouverture, vérifier que le premier clic MarketSense reste disponible dès que le canal est prêt. Après une demande manuelle MarketSense, recharger l’interface, contrôler le temps local restant et vérifier que son expiration réactive le bouton sans déclencher de scan. Contrôler les prix et la date du dernier succès après reconnexion.
 - [ ] Comparer un commissaire-priseur de capitale et un commissaire-priseur neutre, puis deux personnages sur des ensembles de règles ou factions différents. Contrôler le marché indiqué dans l’infobulle après reconnexion.
 - [ ] Après un second scan validé, vérifier qu’une variante disparue affiche l’absence d’offre et que les autres marchés gardent leurs données.
 

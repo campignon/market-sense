@@ -43,6 +43,12 @@ function Client.available()
         and ah.SendBrowseQuery and ah.RequestMoreBrowseResults and ah.HasFullBrowseResults and ah.GetBrowseResults
 end
 
+function Client.channelBlocker()
+    local ok, ready = pcall(C_AuctionHouse.IsThrottledMessageSystemReady)
+    if not ok or type(ready) ~= "boolean" then return "readinessUnknown" end
+    if not ready then return "channelBusy" end
+end
+
 function Client.itemKey(link)
     local id, _, _, _, _, class = C_Item.GetItemInfoInstant(link)
     if not id or not class then return nil end

@@ -63,15 +63,20 @@ function Panel.refresh()
         frame.last:SetText(L.never)
         frame.details:SetText("")
     end
-    local blocker = scanner.blocker()
+    local blocker, remaining = scanner.blocker()
     local job = scanner.job
     local result = scanner.resultMarket == scanner.market and scanner.result
     local status = blocker and L[blocker] or L.ready
+    if remaining and remaining > 0 then
+        local countdown = L.localCooldown:format(math.floor(remaining / 60), remaining % 60)
+        if blocker == "localCooldown" then status = countdown else status = status .. "\n" .. countdown end
+    end
     if job and (job.phase == "reading" or job.phase == "loading") then
         status = status .. " " .. L.progress:format(ns.number(job.resolved), ns.number(job.total))
-    elseif result and not job then
+    elseif result and not job and result ~= blocker then
         status = L[result] .. "\n" .. status
     end
     frame.status:SetText(status)
+    frame:SetHeight(math.max(136, 104 + frame.status:GetStringHeight()))
     frame.button:SetEnabled(blocker == nil)
 end

@@ -43,7 +43,11 @@ function Storage.open(saved)
     for key, snapshot in pairs(saved.markets) do
         if type(key) ~= "string" or not validSnapshot(snapshot) then saved.markets[key] = nil end
     end
-    if not ns.integer(saved.lastRequestAt) then saved.lastRequestAt = nil end
+    -- The original v1 field also included other addons' calls. Its owner is unknowable.
+    saved.lastRequestAt = nil
+    if not ns.integer(saved.lastManualRequestAt) or saved.lastManualRequestAt <= 0 then
+        saved.lastManualRequestAt = nil
+    end
     Storage.db = saved
     return saved
 end
