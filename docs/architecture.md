@@ -2,7 +2,7 @@
 
 ## Client API contracts
 
-MarketSense targets the `wowf` client 1.60.1.71139. Its manifest and the Forever manifest of Auctionator 351 use interface 16001. The table summarizes the contracts checked in the Forever interface sources. Server acceptance, cache behavior and UI responsiveness still require observation in the client. [Auction house API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua) · [Item API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua)
+MarketSense targets the `wowf` client 1.60.1.71139. Its manifest and the Forever manifest of Auctionator 351 use interface 16001. The table summarizes the contracts checked in the Forever interface sources. A replication call can return before server acceptance is known. Item cache timing and UI responsiveness depend on conditions in the running client. [Auction house API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua) · [Item API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua)
 
 | API | What the addon can observe |
 |---|---|
@@ -51,7 +51,7 @@ WoW persists `MarketSenseDB` in account-wide SavedVariables and `MarketSenseLast
 
 ## Markets, prices and tooltips
 
-The market key combines region from `GetCurrentRegionName()`, ruleset (Normal, PvP, RP, RP-PvP or Hardcore), and auctioneer faction. A present NPC with no faction group is treated as a neutral auctioneer. Away from the auction house, a character uses its faction market unless its last visit in the same region and ruleset was to the neutral house. The NPC mapping needs confirmation at actual auctioneers. [Blizzard’s description of Forever](https://worldofwarcraft.blizzard.com/fr-fr/news/24302070/) · [AuctionDB house identification](https://github.com/mooreatv/AuctionDB/blob/master/AuctionDB/Scan.lua)
+The market key combines region from `GetCurrentRegionName()`, ruleset (Normal, PvP, RP, RP-PvP or Hardcore), and auctioneer faction. A present NPC with no faction group is treated as a neutral auctioneer. Away from the auction house, a character uses its faction market unless its last visit in the same region and ruleset was to the neutral house. The manual checklist includes visits to Alliance, Horde and neutral auctioneers to check this mapping. [Market checks](testing/manual-validation.md#tooltips-and-markets) · [Blizzard’s description of Forever](https://worldofwarcraft.blizzard.com/fr-fr/news/24302070/) · [AuctionDB house identification](https://github.com/mooreatv/AuctionDB/blob/master/AuctionDB/Scan.lua)
 
 Auction and tooltip links share a decoder. The key preserves the item ID, effective level of weapons and armor, enchantment, gems, legacy suffix and sorted bonus IDs. Tooltips look up this key and the observation’s age without querying the auction house. They respect protected frames and instance binding, use the client’s vendor data and can rebuild a visible tooltip when item data arrives. [Example Forever suffix](https://github.com/mooreatv/AuctionDB/issues/77) · [Native tooltip handling](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua)
 

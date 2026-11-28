@@ -11,7 +11,7 @@ MarketSense is a standalone auction house addon for World of Warcraft Forever. H
 
 ## Compatibility
 
-Version 0.1.0 targets **WoW Forever 1.60.1, build 71139, interface 16001**. The manifest and API usage have been checked against the Forever interface sources. The addon includes English and French text, defaults to English, and runs without other addons or external services. [Release notes for v0.1.0](docs/releases/v0.1.0.md)
+Version 0.1.0 targets **WoW Forever 1.60.1, build 71139, interface 16001**. The manifest and API usage were checked against the Forever interface sources. Version 0.1.0 was manually validated in WoW Forever before publication. The addon includes English and French text, defaults to English, and runs without other addons or external services. [Release notes for v0.1.0](docs/releases/v0.1.0.md)
 
 ## Installation
 
@@ -43,6 +43,7 @@ The suite tests pricing directly and loads the addon manifest against simulated 
 
 - [Architecture, pricing rules and benchmark results](docs/architecture.md)
 - [In-game validation checklist and diagnostic reports](docs/testing/manual-validation.md)
+- [Deployment guide](docs/deployment.md)
 
 ## License
 
