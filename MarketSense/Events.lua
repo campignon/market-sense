@@ -13,6 +13,7 @@ local function update(_, elapsed)
 end
 
 frame:SetScript("OnEvent", function(self, event, arg, success)
+    if ns.Diagnostics.enabled then ns.Diagnostics.event(scanner.job, event) end
     if event == "ADDON_LOADED" then
         if arg ~= addonName then return end
         MarketSenseDB = ns.Storage.open(MarketSenseDB)
@@ -20,6 +21,7 @@ frame:SetScript("OnEvent", function(self, event, arg, success)
             hooksecurefunc(C_AuctionHouse, "ReplicateItems", scanner.observeRequest)
             ns.Catalog.install()
         end
+        ns.Diagnostics.install()
         ns.Tooltips.install()
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_ENTERING_WORLD" then
@@ -39,10 +41,13 @@ frame:SetScript("OnEvent", function(self, event, arg, success)
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
         scanner.received()
     elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
-        ns.Catalog.page(false)
+        if scanner.job then scanner.job.browseEvents = scanner.job.browseEvents + 1 end
+        ns.Catalog.page(false, arg)
     elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
         ns.Catalog.page(true)
     elseif event == "ITEM_DATA_LOAD_RESULT" then
+        if scanner.job then scanner.job.itemEvents = scanner.job.itemEvents + 1 end
+        ns.Reader.itemLoaded(arg, success)
         ns.Tooltips.loaded(arg, success)
     end
 end)

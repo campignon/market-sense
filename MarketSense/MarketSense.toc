@@ -12,8 +12,10 @@ Locales\frFR.lua
 Pricing\Statistics.lua
 Pricing\Identity.lua
 Database\Storage.lua
+Diagnostics.lua
 AuctionHouse\Client.lua
 AuctionHouse\Catalog.lua
+AuctionHouse\Reader.lua
 AuctionHouse\Scanner.lua
 UI\AuctionHousePanel.lua
 UI\Tooltips.lua

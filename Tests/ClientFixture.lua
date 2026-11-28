@@ -28,10 +28,11 @@ local function widget()
 end
 
 return function(locale, saved)
-    local env = { ns = {}, calls = 0, browses = 0, pages = 0, ready = true, full = true, rows = {}, items = {},
+    local env = { ns = {}, calls = 0, browses = 0, pages = 0, buffer = {}, ready = true, full = true, rows = {}, items = {},
         catalog = {}, loads = {}, now = 1700000000, uptime = 37, region = "EU", npc = "Alliance", faction = "Alliance",
         rules = {}, frames = {} }
     MarketSenseDB, MarketSenseLastHouse = saved, nil
+    SlashCmdList = {}
     Enum = { GameRule = { RPRuleset = 1, PvPRuleset = 2, HardcoreRuleset = 3 },
         ItemClass = { Weapon = 2, Armor = 4 }, ItemBind = { None = 0, OnEquip = 2, OnUse = 3 },
         TooltipDataLineType = { SellPrice = 11, ItemBinding = 20 }, TooltipDataType = { Item = 0 } }
@@ -53,14 +54,18 @@ return function(locale, saved)
             env.calls = env.calls + 1
             if env.reject then error("rejected") end
         end,
-        GetNumReplicateItems = function() return env.count or #env.rows end,
+        GetNumReplicateItems = function() return env.count or #env.buffer end,
         GetReplicateItemInfo = function(index)
-            assert(index >= 0 and index < #env.rows, "wrong replicate index")
-            local row = env.rows[index + 1]
+            assert(index >= 0 and index < #env.buffer, "wrong replicate index")
+            local row = env.buffer[index + 1]
             return nil, nil, row.qty, 1, nil, 1, nil, row.bid or 0, 0, row.buyout, 0, nil, nil, nil,
                 nil, 0, row.id, not row.pending
         end,
-        GetReplicateItemLink = function(index) return env.rows[index + 1].link end,
+        GetReplicateItemLink = function(index) return env.buffer[index + 1].link end,
+        GetItemKeyInfo = function(key)
+            local item = env.items[key.itemID]
+            return item and {itemID=key.itemID, isCommodity = item.commodity == true}
+        end,
         IsThrottledMessageSystemReady = function() return env.ready end,
         SendBrowseQuery = function() env.browses = env.browses + 1 end,
         RequestMoreBrowseResults = function() env.pages = env.pages + 1 end,
@@ -131,8 +136,12 @@ return function(locale, saved)
         self.ns.Panel.frame.button.scripts.OnClick()
         assert(self.ns.Scanner.job, "scan did not start")
     end
-    function env:reply()
+    function env:deliver()
+        self.buffer = self.rows
         self:event("REPLICATE_ITEM_LIST_UPDATE")
+    end
+    function env:reply()
+        self:deliver()
         self:tick()
         self:event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     end

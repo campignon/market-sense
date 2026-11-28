@@ -21,7 +21,9 @@ local function create(parent)
     makeLabel(frame, "GameFontNormal", 12, -10, 340):SetText("MarketSense")
     frame.last = makeLabel(frame, "GameFontHighlightSmall", 12, -30, 342)
     frame.details = makeLabel(frame, "GameFontHighlightSmall", 12, -47, 342)
-    frame.status = makeLabel(frame, "GameFontNormalSmall", 12, -67, 342)
+    frame.status = makeLabel(frame, "GameFontNormalSmall", 12, -72, 342)
+    frame.status:ClearAllPoints()
+    frame.status:SetPoint("TOPLEFT", frame.details, "BOTTOMLEFT", 0, -5)
     frame.button = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.button:SetSize(246, 23)
     frame.button:SetPoint("BOTTOMLEFT", 10, 9)
@@ -56,27 +58,44 @@ function Panel.refresh()
     local snapshot = ns.Storage.get(scanner.market)
     if snapshot then
         frame.last:SetText(L.lastScan:format(date(L.dateFormat, snapshot.scannedAt)))
-        frame.details:SetText(L.summary:format(ns.count(snapshot.itemCount, "oneItem", "manyItems"),
+        local details = L.summary:format(ns.count(snapshot.itemCount, "oneItem", "manyItems"),
             ns.count(snapshot.listings, "oneListing", "manyListings"),
-            ns.number(math.floor(snapshot.duration + 0.5))))
+            ns.number(math.floor(snapshot.duration + 0.5)))
+        if snapshot.partial then details = details .. L.partialSummary:format(ns.number(snapshot.retained or 0)) end
+        frame.details:SetText(details)
     else
         frame.last:SetText(L.never)
         frame.details:SetText("")
     end
     local blocker, remaining = scanner.blocker()
     local job = scanner.job
-    local result = scanner.resultMarket == scanner.market and scanner.result
-    local status = blocker and L[blocker] or L.ready
-    if remaining and remaining > 0 then
-        local countdown = L.localCooldown:format(math.floor(remaining / 60), remaining % 60)
-        if blocker == "localCooldown" then status = countdown else status = status .. "\n" .. countdown end
+    local result = (scanner.resultMarket == scanner.market or scanner.result == "marketChanged") and scanner.result
+    local status = blocker and L[blocker]
+    if not status then
+        local action, untilDispatch = scanner.readyStatus()
+        status = L[action]
+        if untilDispatch and untilDispatch > 0 then
+            status = status .. "\n" .. L.localCooldown:format(math.floor(untilDispatch/60), untilDispatch%60)
+        end
+    elseif job and job.phase == "waiting" and job.origin == "join-external" then
+        status = L.joinWaiting
     end
-    if job and (job.phase == "reading" or job.phase == "loading") then
-        status = status .. " " .. L.progress:format(ns.number(job.resolved), ns.number(job.total))
-    elseif result and not job and result ~= blocker then
-        status = L[result] .. "\n" .. status
+    if remaining and remaining > 0 then
+        status = L[blocker]:format(math.floor(remaining / 60), remaining % 60)
+    end
+    if job and (job.phase == "reading" or job.phase == "auditing") then
+        status = status .. " " .. L.progress:format(ns.number(job.phase == "auditing" and (job.auditRows or 0) or job.read), ns.number(job.total))
+    elseif job and job.phase == "loading" then
+        status = L.pendingItems:format(ns.number(job.pendingIDs), ns.number(job.pendingRows))
+    elseif result and not job then
+        local message = L[result]
+        if result ~= "success" and result ~= "partial" and result ~= "noFreshPrices" then
+            message = L.failedPhase:format(L[scanner.resultPhase], message)
+            if ns.Storage.get(scanner.resultMarket) then message = message .. " " .. L.kept end
+        end
+        status = result == blocker and message or (message .. "\n" .. status)
     end
     frame.status:SetText(status)
-    frame:SetHeight(math.max(136, 104 + frame.status:GetStringHeight()))
+    frame:SetHeight(math.max(136, 92 + frame.details:GetStringHeight() + frame.status:GetStringHeight()))
     frame.button:SetEnabled(blocker == nil)
 end

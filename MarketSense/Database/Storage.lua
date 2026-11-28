@@ -17,16 +17,29 @@ local function validSnapshot(snapshot, checkpoint)
         or not ns.integer(snapshot.itemCount) or not ns.integer(snapshot.listings) then
         return false
     end
+    if snapshot.retained ~= nil and not ns.integer(snapshot.retained) then return false end
+    if snapshot.partial ~= nil and type(snapshot.partial) ~= "boolean" then return false end
+    if snapshot.catalogChecked ~= nil and type(snapshot.catalogChecked) ~= "boolean" then return false end
+    for _, field in ipairs({"issues", "commodities"}) do
+        if snapshot[field] ~= nil and type(snapshot[field]) ~= "table" then return false end
+        for id, value in pairs(snapshot[field] or {}) do
+            if not ns.integer(id) or id == 0 or (field == "issues" and type(value) ~= "string")
+                or (field == "commodities" and value ~= true) then return false end
+            if checkpoint then checkpoint() end
+        end
+    end
     local seen, count, listings = {}, 0, 0
     for key, row in pairs(snapshot.items) do
         if type(key) ~= "string" or not validPrices(row) then return false end
         local id = key:match("^(%d+)$") or key:match("^(%d+)/")
         if not id or id == "0" then return false end
-        if not seen[id] then
-            seen[id] = true
-            count = count + 1
+        if row.observed ~= nil and type(row.observed) ~= "boolean" then return false end
+        if row.at ~= nil then
+            if not ns.integer(row.at) or row.at <= 0 or row.at > snapshot.scannedAt then return false end
+        else
+            if not seen[id] then seen[id], count = true, count + 1 end
+            listings = listings + row.listings
         end
-        listings = listings + row.listings
         if checkpoint then checkpoint() end
     end
     return count == snapshot.itemCount and listings == snapshot.listings
@@ -34,19 +47,19 @@ end
 
 function Storage.open(saved)
     Storage.db = nil
-    if type(saved) == "table" and ns.integer(saved.schemaVersion) and saved.schemaVersion ~= 1 then
+    if type(saved) == "table" and ns.integer(saved.schemaVersion) and saved.schemaVersion ~= 1 and saved.schemaVersion ~= 2 then
         return saved -- Preserve unrecognized schemas, including on logout.
     end
-    if type(saved) ~= "table" or saved.schemaVersion ~= 1 or type(saved.markets) ~= "table" then
-        saved = { schemaVersion = 1, markets = {} }
+    if type(saved) ~= "table" or (saved.schemaVersion ~= 1 and saved.schemaVersion ~= 2) or type(saved.markets) ~= "table" then
+        saved = { schemaVersion = 2, markets = {} }
     end
     for key, snapshot in pairs(saved.markets) do
         if type(key) ~= "string" or not validSnapshot(snapshot) then saved.markets[key] = nil end
     end
-    -- The original v1 field also included other addons' calls. Its owner is unknowable.
-    saved.lastRequestAt = nil
-    if not ns.integer(saved.lastManualRequestAt) or saved.lastManualRequestAt <= 0 then
-        saved.lastManualRequestAt = nil
+    saved.schemaVersion = 2
+    saved.lastRequestAt, saved.lastManualRequestAt = nil, nil
+    for _, key in ipairs({"pendingAt", "lastResponseAt"}) do
+        if not ns.integer(saved[key]) or saved[key] == 0 then saved[key] = nil end
     end
     Storage.db = saved
     return saved
@@ -56,8 +69,9 @@ function Storage.get(key)
     return Storage.db and Storage.db.markets[key]
 end
 
-function Storage.replace(key, snapshot, checkpoint)
+function Storage.replace(key, snapshot, checkpoint, beforeCommit)
     if not Storage.db or type(key) ~= "string" or not validSnapshot(snapshot, checkpoint) then return false end
+    if beforeCommit then beforeCommit() end
     Storage.db.markets[key] = snapshot
     return true
 end

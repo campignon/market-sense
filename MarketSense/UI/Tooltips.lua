@@ -136,7 +136,8 @@ local function render(tip, data)
         return
     end
     local key, linkedID
-    if link then key, linkedID = ns.Client.itemKey(link) end
+    if snapshot.commodities and snapshot.commodities[id] then key, linkedID = tostring(id), id
+    elseif link then key, linkedID = ns.Client.itemKey(link) end
     if not key or linkedID ~= id then
         tip:AddLine(L.variantUnknown, 0.8, 0.8, 0.8)
         if not C_Item.IsItemDataCachedByID(id) then awaitData(tip, data, id) end
@@ -144,15 +145,18 @@ local function render(tip, data)
     end
     local row = snapshot.items[key]
     if row then
+        if row.at then tip:AddLine(L.retained, 1, 0.82, 0) end
+        if row.observed then tip:AddLine(L.observed, 1, 0.82, 0) end
         priceLine(tip, L.minimum, row.min)
         priceLine(tip, L.median, row.median)
         priceLine(tip, L.maximum, row.max)
         tip:AddLine(L.volume:format(ns.count(row.quantity, "oneUnit", "manyUnits"),
             ns.count(row.listings, "oneListing", "manyListings")), 0.8, 0.8, 0.8)
     else
-        tip:AddLine(L.noOffers, 0.8, 0.8, 0.8)
+        local uncertain = snapshot.catalogChecked == false or (snapshot.issues and snapshot.issues[id])
+        tip:AddLine(uncertain and L.uncertainOffers or L.noOffers, 0.8, 0.8, 0.8)
     end
-    tip:AddLine(L.lastScan:format(Tips.age(GetServerTime() - snapshot.scannedAt)), 0.7, 0.7, 0.7)
+    tip:AddLine(L.lastScan:format(Tips.age(GetServerTime() - (row and row.at or snapshot.scannedAt))), 0.7, 0.7, 0.7)
 end
 
 function Tips.install()

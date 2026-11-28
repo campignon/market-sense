@@ -40,7 +40,6 @@ function Client.available()
     local ah = C_AuctionHouse
     return ah and ah.ReplicateItems and ah.GetNumReplicateItems and ah.GetReplicateItemInfo
         and ah.GetReplicateItemLink and ah.IsThrottledMessageSystemReady
-        and ah.SendBrowseQuery and ah.RequestMoreBrowseResults and ah.HasFullBrowseResults and ah.GetBrowseResults
 end
 
 function Client.channelBlocker()
@@ -60,19 +59,29 @@ function Client.itemKey(link)
     return ns.Identity.fromLink(link, level)
 end
 
--- The replicate API is zero-based. The tenth return is the price for the lot.
--- A missing link cannot safely be replaced by a generic link for the item ID.
-function Client.read(index)
-    local _, _, quantity, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id, complete =
+-- GetReplicateItemInfo is zero-based. None of the presentation fields or
+-- hasAllInfo are required for these three financial fields.
+function Client.row(index)
+    local _, _, quantity, _, _, _, _, _, _, buyout, _, _, _, _, _, _, id =
         C_AuctionHouse.GetReplicateItemInfo(index)
-    if not ns.integer(id) or id == 0 then return "invalid" end
-    if not complete then return "pending", id end
-    if not ns.integer(quantity) or quantity == 0 or not ns.integer(buyout) then return "invalid" end
-    if buyout == 0 then return "skip", id, nil, quantity end
-    local link = C_AuctionHouse.GetReplicateItemLink(index)
-    if not link then return "pending", id end
-    local key, linkedID = Client.itemKey(link)
-    if not key then return "pending", id end
-    if linkedID ~= id then return "invalid" end
-    return "ok", id, key, quantity, buyout
+    return id, quantity, buyout
+end
+
+-- No generation handle exists. Sample only stable, non-display fields. An
+-- unchanged populated buffer cannot establish a fresh response on its own.
+function Client.signature()
+    local n = C_AuctionHouse.GetNumReplicateItems()
+    if not ns.integer(n) then error("invalidRows", 0) end
+    local parts = {tostring(n)}
+    local complete = true
+    local points = math.min(n, 5)
+    for i = 1, points do
+        local index = math.floor((n-1)*(i-1)/math.max(1, points-1))
+        local id, qty, price = Client.row(index)
+        if not ns.integer(id) or id == 0 or not ns.integer(qty) or not ns.integer(price) then
+            complete = false
+        end
+        parts[#parts+1] = tostring(id) .. "/" .. tostring(qty) .. "/" .. tostring(price)
+    end
+    return table.concat(parts, ":"), n, complete
 end
