@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: MarketSense
-## Notes: Observed auction buyouts and vendor prices.
-## Notes-frFR: Achats immédiats observés à l'hôtel des ventes et prix de revente au marchand.
+## Notes: See Auction House buyout prices, vendor sell prices and sell recommendations in item tooltips.
+## Notes-frFR: Consultez les prix d'achat immédiat à l'hôtel des ventes, les prix marchands et les recommandations de vente dans les infobulles.
 ## Version: 0.2.0
 ## SavedVariables: MarketSenseDB
 ## SavedVariablesPerCharacter: MarketSenseLastHouse

@@ -8,16 +8,16 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Added
 
-- English and French tooltip recommendations for selling the hovered stack at the auction house or to a vendor. The calculation tries the minimum and then the weighted median, applying the house commission and both player thresholds.
-- A native MarketSense options page with account-wide settings for recommendations, minimum net and relative gains, maximum observation age and a reset to defaults.
+- Item tooltips can recommend selling on the Auction House or to a vendor, in English and French. For the quantity shown, MarketSense checks the minimum buyout first and then the median. The extra gain after the Auction House cut must meet both of your thresholds.
+- A MarketSense page in the game's options. Turn recommendations on or off, set the minimum gain as an amount and a percentage, or choose how old Auction House prices can be for recommendations. Settings apply to all your characters and can be reset to their defaults.
 
 ### Changed
 
-- Each usable scan publishes the buyouts, counts and observation time of the listings it read. A read or identification failure preserves the affected prices at their original time.
+- Each successful scan updates buyout prices, item quantities, listing counts and the time the listings were seen. If an item could not be read or identified, its last known prices keep their original date.
 
 ### Removed
 
-- Auction catalog requests, volume cross-checks and partial-coverage labels.
+- The extra wait to compare listing quantities and the tooltip warning about missing listings.
 
 ## [0.1.0] - 2026-11-28
 

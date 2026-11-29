@@ -14,8 +14,8 @@ end
 test("vendor unit price without a scan, native unit/stack distinction", function()
     local e = fixture()
     local t = e:tooltip(42, "item:42")
-    assert(t:contains("Vendor sell price (each) [10 copper]"))
-    assert(t:contains("No auction data"))
+    assert(t:contains("Vendor sell price (per item) [10 copper]"))
+    assert(t:contains("No prices available for this Auction House."))
     assert(not e:tooltip(42, "item:42", {{type=11, price=10}}):contains("Vendor"))
     assert(e:tooltip(42, "item:42", {{type=11, price=200}}):contains("Vendor"))
     assert(not e:tooltip(42, "item:42", {{type=11, price=8}}):contains("Vendor"))
@@ -71,7 +71,7 @@ test("old snapshot remains readable away from AH, including absent variants", fu
     assert(t:contains("3 d ago"))
     assert(e:tooltip(42, "item:42::::::::::::1:123"):contains("No buyout"))
     assert(e:tooltip(2, "item:2"):contains("No buyout"))
-    assert(e:tooltip(42, nil):contains("variant unavailable"))
+    assert(e:tooltip(42, nil):contains("Could not identify this exact item."))
     eq(e.calls, 1)
     eq(e.browses, 0)
 end)
@@ -80,16 +80,16 @@ test("intrinsic binding and a soulbound copy of a tradeable item differ", functi
     e.items[42] = { vendor = 2, bind = 1 }
     local t = e:tooltip(42, "item:42")
     assert(t:contains("Vendor"))
-    assert(not t:contains("Auction house"))
+    assert(not t:contains("Auction House"))
     e.items[42].bind = 2
     t = e:tooltip(42, "item:42", {{type=20, leftText="Soulbound"}})
-    assert(t:contains("Bound copy"))
+    assert(t:contains("Bound item · prices for tradeable items"))
     assert(t:contains("Median"))
     e.bagBound = true
     t.data.lines = {}
     t.info = {getterName = "GetBagItem", getterArgs = {0, 1}}
     t:RebuildFromTooltipInfo()
-    assert(t:contains("Bound copy"))
+    assert(t:contains("Bound item · prices for tradeable items"))
 end)
 test("French strings, English fallback, and native coin formatting", function()
     local e = withPrices("frFR")
