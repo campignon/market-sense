@@ -19,10 +19,10 @@ frame:SetScript("OnEvent", function(self, event, arg, success)
         MarketSenseDB = ns.Storage.open(MarketSenseDB)
         if ns.Client.available() then
             hooksecurefunc(C_AuctionHouse, "ReplicateItems", scanner.observeRequest)
-            ns.Catalog.install()
         end
         ns.Diagnostics.install()
         ns.Tooltips.install()
+        if ns.Storage.db then ns.Options.install(ns.Storage.db.preferences) end
         self:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_ENTERING_WORLD" then
         scanner.close()
@@ -40,11 +40,6 @@ frame:SetScript("OnEvent", function(self, event, arg, success)
         panel.refresh()
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
         scanner.received()
-    elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
-        if scanner.job then scanner.job.browseEvents = scanner.job.browseEvents + 1 end
-        ns.Catalog.page(false, arg)
-    elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
-        ns.Catalog.page(true)
     elseif event == "ITEM_DATA_LOAD_RESULT" then
         if scanner.job then scanner.job.itemEvents = scanner.job.itemEvents + 1 end
         ns.Reader.itemLoaded(arg, success)
@@ -53,7 +48,6 @@ frame:SetScript("OnEvent", function(self, event, arg, success)
 end)
 
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "AUCTION_HOUSE_SHOW",
-    "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_DISABLED", "REPLICATE_ITEM_LIST_UPDATE", "ITEM_DATA_LOAD_RESULT",
-    "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE" }) do
+    "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_DISABLED", "REPLICATE_ITEM_LIST_UPDATE", "ITEM_DATA_LOAD_RESULT" }) do
     frame:RegisterEvent(event)
 end

@@ -6,6 +6,22 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- Item tooltips recommend the Auction House or a vendor for the quantity shown. MarketSense checks the minimum buyout first, then the median if needed, and accounts for the Auction House cut.
+- Account-wide sell recommendation settings under **Options → AddOns → MarketSense**. Recommendations default to on, with a minimum extra gain of 1 silver, a minimum gain of 20% over the vendor price and a maximum price age of 24 hours. Changes and resets take effect immediately.
+
+### Changed
+
+- Each usable scan updates buyout prices, quantities, listing counts and the time the listings were seen, even when fewer items are for sale. If an item cannot be read or identified, its last known prices keep their original date.
+- Clearer English and French wording in tooltips, scan messages and options.
+
+### Removed
+
+- The extra check that compared listing quantities and the tooltip warning about missing listings.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added

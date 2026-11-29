@@ -5,7 +5,7 @@ print("cache="..(cold and "cold" or "warm"))
 print("rows  seconds  rows/s  heapMiB* frames deferred info/link/instant/level/load/keyInfo phase CPU seconds")
 for _, size in ipairs({50000, 100000, 300000, 500000}) do
     local e = fixture()
-    local rows, pool, totals = {}, {}, {}
+    local rows, pool = {}, {}
     for i = 1, 8192 do
         local id = 1000 + (i-1) % 2048
         local gear = id % 8 == 0
@@ -17,10 +17,6 @@ for _, size in ipairs({50000, 100000, 300000, 500000}) do
     for i = 1, size do
         local row = pool[(i-1) % #pool + 1]
         rows[i] = row
-        totals[row.id] = (totals[row.id] or 0) + row.qty
-    end
-    for id, quantity in pairs(totals) do
-        e.catalog[#e.catalog+1] = {itemKey={itemID=id}, totalQuantity=quantity}
     end
     local frames, deliveries = 0, {}
     if cold then
@@ -78,7 +74,6 @@ for _, size in ipairs({50000, 100000, 300000, 500000}) do
         local framePhase = job.phase
         e:tick(1/60)
         if not transition then account(framePhase) end
-        if frames == 0 then e:event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end
         for id, due in pairs(deliveries) do
             if frames >= due then
                 e.items[id].cold, deliveries[id] = false, nil
@@ -92,7 +87,7 @@ for _, size in ipairs({50000, 100000, 300000, 500000}) do
     account(job.phase)
     local elapsed = os.clock()-started
     local snapshot = e.ns.Storage.get(e.ns.Scanner.market)
-    assert(snapshot and not snapshot.partial and snapshot.listings == size, e.ns.Scanner.result)
+    assert(e.ns.Scanner.result == "success" and snapshot.listings == size, e.ns.Scanner.result)
     local details = {}
     for phase, t in pairs(phases) do details[#details+1] = ("%s=%.3f"):format(phase,t) end
     table.sort(details)
