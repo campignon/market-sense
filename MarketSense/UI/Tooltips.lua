@@ -30,33 +30,97 @@ end
 
 local function nativeFacts(data)
     local sellPrice, bound
-    if not readable(data.lines) then return nil, nil end
+    if not readable(data.lines) then return end
     for _, line in ipairs(data.lines) do
-        if readable(line) and accessible(line.type, line.price, line.leftText) then
-            if line.type == Enum.TooltipDataLineType.SellPrice then sellPrice = line.price end
-            if line.type == Enum.TooltipDataLineType.ItemBinding and line.leftText
-                and (line.leftText == ITEM_SOULBOUND or line.leftText == ITEM_ACCOUNTBOUND
-                    or line.leftText == ITEM_BNETACCOUNTBOUND) then bound = true end
+        if not readable(line) or not accessible(line.type, line.price, line.leftText) then return end
+        if line.type == Enum.TooltipDataLineType.SellPrice then
+            if not ns.integer(line.price) then return end
+            sellPrice = line.price
         end
+        if line.type == Enum.TooltipDataLineType.ItemBinding and line.leftText
+            and (line.leftText == ITEM_SOULBOUND or line.leftText == ITEM_ACCOUNTBOUND
+                or line.leftText == ITEM_BNETACCOUNTBOUND) then bound = true end
     end
-    return sellPrice, bound
+    return sellPrice, bound, true
 end
 
+local function contextualStack(info, id)
+    if not readable(info.getterArgs) then return {} end
+    local getter = info.getterName
+    local source, slot, quest = info.getterArgs[1], info.getterArgs[2], info.getterArgs[3]
+    if not accessible(source, slot, quest) then return end
+    local count, itemID, link, _
+    if getter == "GetLootItem" then
+        count = select(3, GetLootSlotInfo(source))
+        link = GetLootSlotLink(source)
+    elseif getter == "GetLootRollItem" then
+        count = select(3, GetLootRollItemInfo(source))
+        link = GetLootRollItemLink(source)
+    elseif getter == "GetQuestItem" then
+        _, _, count, _, _, itemID = GetQuestItemInfo(source, slot)
+    elseif getter == "GetQuestLogItem" and (source == "choice" or source == "reward") then
+        local read = source == "choice" and GetQuestLogChoiceInfo or GetQuestLogRewardInfo
+        _, _, count, _, _, itemID = read(slot, quest)
+    elseif getter == "GetInboxItem" then
+        _, itemID, _, count = GetInboxItem(source, slot or 1)
+    elseif getter == "GetSendMailItem" then
+        _, itemID, _, count = GetSendMailItem(source)
+    end
+    if not accessible(link, itemID, count) then return end
+    if link then itemID = C_Item.GetItemInfoInstant(link) end
+    if not accessible(itemID) or (itemID and itemID ~= id) then return end
+    return {count=itemID and count}
+end
+
+-- A missing or recycled inventory slot cannot describe the hovered copy.
 local function instanceFacts(info, id)
+    if info.getterName ~= "GetBagItem" and info.getterName ~= "GetInventoryItem" then return contextualStack(info, id) end
     if not readable(info.getterArgs) then return end
     local source, slot = info.getterArgs[1], info.getterArgs[2]
-    if not accessible(source, slot) then return true end
+    if not accessible(source, slot) then return end
+    local location, noValue, bound, count
     if info.getterName == "GetBagItem" then
         local item = C_Container.GetContainerItemInfo(source, slot)
-        if readable(item) and accessible(item.itemID, item.hasNoValue, item.isBound, item.stackCount)
-            and item.itemID == id then return item.hasNoValue, item.isBound, item.stackCount end
-    elseif info.getterName == "GetInventoryItem" and source == "player" and ns.integer(slot) then
-        local location = ItemLocation:CreateFromEquipmentSlot(slot)
-        if C_Item.DoesItemExist(location) then
-            local bound = C_Item.IsBound(location)
-            if accessible(bound) then return nil, bound, 1 end
-        end
+        if not readable(item) or not accessible(item.itemID, item.hasNoValue, item.isBound, item.stackCount)
+            or item.itemID ~= id then return end
+        noValue, bound, count = item.hasNoValue, item.isBound, item.stackCount
+        location = ItemLocation:CreateFromBagAndSlot(source, slot)
+    elseif source == "player" and ns.integer(slot) then
+        location = ItemLocation:CreateFromEquipmentSlot(slot)
+        if not C_Item.DoesItemExist(location) then return end
+        local equipped = C_Item.GetItemID(location)
+        if not accessible(equipped) or equipped ~= id then return end
+        bound, count = C_Item.IsBound(location), C_Item.GetStackCount(location)
+    else
+        return {}
     end
+    if not accessible(bound, count) then return end
+    local auctionable
+    if C_AuctionHouse and C_AuctionHouse.IsSellItemValid then
+        auctionable = C_AuctionHouse.IsSellItemValid(location, false)
+        if not accessible(auctionable) or type(auctionable) ~= "boolean" then return end
+    end
+    return {noValue=noValue, bound=bound, count=count, auctionable=auctionable}
+end
+
+local function vendorPrice(id, nominal, native, copy)
+    if copy.noValue then return 0 end
+    if not ns.integer(nominal) then return end
+    if native then
+        -- A native sell line can describe the stack or a damaged single copy.
+        if nominal > 0 and native > nominal and native % nominal == 0
+            and (not copy.count or native == nominal * copy.count) then
+            return nominal, true
+        end
+        if native ~= nominal and copy.count and copy.count > 1 then return end
+        return native
+    end
+    if nominal == 0 or copy.noValue == false then return nominal end
+    -- An item with a nominal price can still be refused by the merchant.
+    local base = C_TooltipInfo.GetItemByID(id)
+    if not readable(base) then return end
+    local reference, _, known = nativeFacts(base)
+    if known then return reference and reference > 0 and nominal or 0 end
 end
 
 local function awaitData(tip, data, id)
@@ -67,6 +131,14 @@ local function awaitData(tip, data, id)
     end
     pending[tip] = { data = data, id = id }
     C_Item.RequestLoadItemDataByID(id)
+end
+
+function Tips.refresh()
+    for tip, data in pairs(drawn) do
+        if not tip:IsForbidden() and tip:IsShown() and tip:GetPrimaryTooltipData() == data then
+            tip:RebuildFromTooltipInfo()
+        end
+    end
 end
 
 function Tips.loaded(id, success)
@@ -80,6 +152,39 @@ function Tips.loaded(id, success)
             pending[tip] = nil
         end
     end
+end
+
+local function marketPrices(tip, id, link, data, bound, market, house)
+    local L = ns.L
+    tip:AddLine(house and L.houseHeader:format(L[house]) or L.auctions, 1, 0.82, 0)
+    if bound then tip:AddLine(L.boundCopy, 0.72, 0.72, 0.72) end
+    local snapshot = ns.Storage.get(market)
+    if not snapshot then
+        local message = not ns.Storage.db and L.schema or (not market and L.marketUnknown or L.noData)
+        tip:AddLine(message, 0.8, 0.8, 0.8)
+        return
+    end
+    local key, linkedID
+    if snapshot.commodities and snapshot.commodities[id] then key, linkedID = tostring(id), id
+    elseif link then key, linkedID = ns.Client.itemKey(link) end
+    if not key or linkedID ~= id then
+        tip:AddLine(L.variantUnknown, 0.8, 0.8, 0.8)
+        if not C_Item.IsItemDataCachedByID(id) then awaitData(tip, data, id) end
+        return
+    end
+    local row = snapshot.items[key]
+    if row then
+        priceLine(tip, L.minimum, row.min)
+        priceLine(tip, L.median, row.median)
+        priceLine(tip, L.maximum, row.max)
+        tip:AddLine(L.volume:format(ns.count(row.quantity, "oneUnit", "manyUnits"),
+            ns.count(row.listings, "oneListing", "manyListings")), 0.8, 0.8, 0.8)
+    else
+        tip:AddLine(L.noOffers, 0.8, 0.8, 0.8)
+    end
+    local age = GetServerTime() - (row and row.at or snapshot.scannedAt)
+    if age >= 0 then tip:AddLine(L.lastScan:format(Tips.age(age)), 0.7, 0.7, 0.7) end
+    return row, age
 end
 
 local function render(tip, data)
@@ -99,6 +204,10 @@ local function render(tip, data)
         if not accessible(info.getterArgs[1]) then return end
         link = info.getterArgs[1]
     end
+    if link then
+        local linkedID = C_Item.GetItemInfoInstant(link)
+        if not accessible(linkedID) or (linkedID and linkedID ~= id) then return end
+    end
     local name, baseLink, _, _, _, _, _, _, _, _, vendor, _, _, bind = C_Item.GetItemInfo(link or id)
     if not accessible(name, vendor, bind) then return end
     if not name then
@@ -107,56 +216,29 @@ local function render(tip, data)
         return
     end
     if not link and info.getterName == "GetItemByID" and accessible(baseLink) then link = baseLink end
-    local native, bound = nativeFacts(data)
+    local native, bound, linesKnown = nativeFacts(data)
     if vendor == nil or bind == nil then awaitData(tip, data, id) end
-    local noValue, instanceBound, count = instanceFacts(info, id)
-    local nativeStack = native and vendor and vendor > 0 and native > vendor and native % vendor == 0
-        and (not count or native == vendor * count)
-    if vendor and vendor > 0 and not noValue and (tip.isShopping or native == nil or nativeStack) then
-        -- Some unsellable items have a nominal price in GetItemInfo. When
-        -- context hides the native line, consult the client's item-only tooltip.
-        local reference = native
-        if reference == nil and noValue == false then reference = vendor end
-        if reference == nil then
-            local base = C_TooltipInfo.GetItemByID(id)
-            if readable(base) then reference = nativeFacts(base) end
-        end
-        if reference and reference > 0 then priceLine(tip, L.vendor, vendor) end
+    local copy = instanceFacts(info, id)
+    local unitVendor, nativeStack
+    if copy then unitVendor, nativeStack = vendorPrice(id, vendor, native, copy) end
+    if unitVendor and unitVendor > 0 and (tip.isShopping or native == nil or nativeStack) then
+        priceLine(tip, L.vendor, unitVendor)
     end
     local kinds = Enum.ItemBind
-    if bind ~= kinds.None and bind ~= kinds.OnEquip and bind ~= kinds.OnUse then return end
+    local tradeableType = bind == kinds.None or bind == kinds.OnEquip or bind == kinds.OnUse
     local market = ns.Scanner.market
     local house = market and market:match("([^/]+)$")
-    tip:AddLine(house and L.houseHeader:format(L[house]) or L.auctions, 1, 0.82, 0)
-    if bound or instanceBound then tip:AddLine(L.boundCopy, 0.72, 0.72, 0.72) end
-    local snapshot = ns.Storage.get(market)
-    if not snapshot then
-        local message = not ns.Storage.db and L.schema or (not market and L.marketUnknown or L.noData)
-        tip:AddLine(message, 0.8, 0.8, 0.8)
-        return
-    end
-    local key, linkedID
-    if snapshot.commodities and snapshot.commodities[id] then key, linkedID = tostring(id), id
-    elseif link then key, linkedID = ns.Client.itemKey(link) end
-    if not key or linkedID ~= id then
-        tip:AddLine(L.variantUnknown, 0.8, 0.8, 0.8)
-        if not C_Item.IsItemDataCachedByID(id) then awaitData(tip, data, id) end
-        return
-    end
-    local row = snapshot.items[key]
-    if row then
-        if row.at then tip:AddLine(L.retained, 1, 0.82, 0) end
-        if row.observed then tip:AddLine(L.observed, 1, 0.82, 0) end
-        priceLine(tip, L.minimum, row.min)
-        priceLine(tip, L.median, row.median)
-        priceLine(tip, L.maximum, row.max)
-        tip:AddLine(L.volume:format(ns.count(row.quantity, "oneUnit", "manyUnits"),
-            ns.count(row.listings, "oneListing", "manyListings")), 0.8, 0.8, 0.8)
-    else
-        local uncertain = snapshot.catalogChecked == false or (snapshot.issues and snapshot.issues[id])
-        tip:AddLine(uncertain and L.uncertainOffers or L.noOffers, 0.8, 0.8, 0.8)
-    end
-    tip:AddLine(L.lastScan:format(Tips.age(GetServerTime() - (row and row.at or snapshot.scannedAt))), 0.7, 0.7, 0.7)
+    local row, age
+    if tradeableType then row, age = marketPrices(tip, id, link, data, bound or (copy and copy.bound), market, house) end
+    if not copy or not ns.Storage.db or not linesKnown then return end
+    local tradeable = tradeableType and not bound and not copy.bound and copy.auctionable ~= false
+    local boundType = bind ~= nil and (bind == kinds.OnAcquire or bind == kinds.Quest or bind == kinds.ToWoWAccount
+        or bind == kinds.ToBnetAccount or bind == kinds.ToBnetAccountUntilEquipped)
+    if not tradeableType and not boundType and not (bound or copy.bound or copy.auctionable == false) then return end
+    local count = copy.count or (nativeStack and native / unitVendor)
+    local result = ns.Recommendation.choose(ns.Storage.db.preferences, tradeable, unitVendor, count, row, age, house)
+    if result == "auction" then tip:AddLine(L.auction, 0, 1, 0)
+    elseif result == "merchant" then tip:AddLine(L.merchant, 1, 0.82, 0) end
 end
 
 function Tips.install()

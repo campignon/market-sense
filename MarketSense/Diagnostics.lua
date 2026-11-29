@@ -26,7 +26,7 @@ end
 function D.finish(job, result)
     if not D.enabled then return end
     local fields = {"total","read","ids","invalid","deferred","auditRows","freshListings","missingIDs","pendingIDs","pendingRows","loads",
-        "unresolved","stalledIDs","loadFailures","loadTimeouts","differences","retained","uncertain","events","itemEvents","browseEvents","externalCalls"}
+        "unresolved","stalledIDs","loadFailures","loadTimeouts","events","itemEvents","externalCalls"}
     local parts = {"result="..result, "phase="..job.phase, "market="..job.market,
         "request="..(job.origin or "?"), "receipt="..(job.receivedAt or "none")}
     for _, key in ipairs(fields) do parts[#parts+1] = key.."="..(job[key] or 0) end
@@ -34,9 +34,7 @@ function D.finish(job, result)
     for key, n in pairs(job.missing) do parts[#parts+1] = "missing."..key.."="..n end
     for key, seconds in pairs(job.times) do parts[#parts+1] = ("%s=%.2fs"):format(key,seconds) end
     parts[#parts+1] = ("elapsed=%.2fs"):format(GetTime()-job.start)
-    if job.catalogReason then parts[#parts+1] = "catalog="..job.catalogReason end
     if #job.issueExamples > 0 then parts[#parts+1] = "issues "..table.concat(job.issueExamples,",") end
-    if #job.examples > 0 then parts[#parts+1] = "replica/catalog "..table.concat(job.examples,",") end
     if job.error then parts[#parts+1] = "error="..tostring(job.error):sub(1,160) end
     D.log(table.concat(parts," "))
     if ns.Storage.db then ns.Storage.db.diagnostic = table.concat(D.lines,"\n") end

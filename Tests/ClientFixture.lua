@@ -4,7 +4,7 @@ local function widget()
     local f = { scripts = {}, events = {}, shown = true }
     local function noop() end
     for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetClampedToScreen", "SetBackdrop",
-        "SetBackdropColor", "SetWidth", "SetJustifyH" }) do f[method] = noop end
+        "SetBackdropColor", "SetWidth", "SetJustifyH", "SetAutoFocus" }) do f[method] = noop end
     function f:SetSize(w, h) self.w, self.h = w, h end
     function f:SetHeight(h) self.h = h end
     function f:GetWidth() return self.w or 1600 end
@@ -17,6 +17,15 @@ local function widget()
     function f:RegisterEvent(event) self.events[event] = true end
     function f:UnregisterEvent(event) self.events[event] = nil end
     function f:SetText(text) self.text = text end
+    function f:GetText() return self.text end
+    function f:SetChecked(value) self.checked = value end
+    function f:GetChecked() return self.checked end
+    function f:SetAmount(amount)
+        self.amount = amount
+        if self.changed then self.changed() end
+    end
+    function f:GetAmount() return self.amount end
+    function f:SetOnValueChangedCallback(callback) self.changed = callback end
     function f:GetStringHeight()
         local _, breaks = self.text:gsub("\n", "")
         return (breaks + 1) * 12
@@ -28,15 +37,16 @@ local function widget()
 end
 
 return function(locale, saved)
-    local env = { ns = {}, calls = 0, browses = 0, pages = 0, buffer = {}, ready = true, full = true, rows = {}, items = {},
-        catalog = {}, loads = {}, now = 1700000000, uptime = 37, region = "EU", npc = "Alliance", faction = "Alliance",
+    local env = { ns = {}, calls = 0, browses = 0, buffer = {}, ready = true, rows = {}, items = {},
+        loads = {}, now = 1700000000, uptime = 37, region = "EU", npc = "Alliance", faction = "Alliance",
         rules = {}, frames = {} }
     MarketSenseDB, MarketSenseLastHouse = saved, nil
     SlashCmdList = {}
     Enum = { GameRule = { RPRuleset = 1, PvPRuleset = 2, HardcoreRuleset = 3 },
-        ItemClass = { Weapon = 2, Armor = 4 }, ItemBind = { None = 0, OnEquip = 2, OnUse = 3 },
+        ItemClass = { Weapon = 2, Armor = 4 }, ItemBind = { None = 0, OnAcquire = 1, OnEquip = 2, OnUse = 3, Quest = 4 },
         TooltipDataLineType = { SellPrice = 11, ItemBinding = 20 }, TooltipDataType = { Item = 0 } }
     ITEM_SOULBOUND = "Soulbound"
+    SETTINGS_DEFAULTS = "Defaults"
     GetLocale = function() return locale or "enUS" end
     GetCurrentRegionName = function() return env.region end
     UnitExists = function() return not env.noNPC end
@@ -67,11 +77,11 @@ return function(locale, saved)
             return item and {itemID=key.itemID, isCommodity = item.commodity == true}
         end,
         IsThrottledMessageSystemReady = function() return env.ready end,
+        IsSellItemValid = function(_, displayError)
+            assert(displayError == false)
+            return not env.cannotAuction and not env.bagBound
+        end,
         SendBrowseQuery = function() env.browses = env.browses + 1 end,
-        RequestMoreBrowseResults = function() env.pages = env.pages + 1 end,
-        SendSearchQuery = function() end,
-        HasFullBrowseResults = function() return env.full end,
-        GetBrowseResults = function() return env.catalog end,
     }
     hooksecurefunc = function(object, name, hook)
         local original = object[name]
@@ -96,6 +106,10 @@ return function(locale, saved)
         end,
         RequestLoadItemDataByID = function(id) env.loads[id] = (env.loads[id] or 0) + 1 end,
         GetItemLinkByGUID = function() return env.guidLink end,
+        DoesItemExist = function() return true end,
+        GetItemID = function() return env.bagID or 42 end,
+        IsBound = function() return env.bagBound or false end,
+        GetStackCount = function() return env.stackCount or 1 end,
     }
     C_TooltipInfo = { GetItemByID = function(id)
         local item = lookup(id)
@@ -103,18 +117,24 @@ return function(locale, saved)
     end }
     C_CurrencyInfo = { GetCoinTextureString = function(value) return ("[%d copper]"):format(value) end }
     C_Container = { GetContainerItemInfo = function()
-        return { hasNoValue = env.noValue or false, itemID = 42, stackCount = 1, isBound = env.bagBound or false }
+        return { hasNoValue = env.noValue or false, itemID = env.bagID or 42, stackCount = env.stackCount or 1, isBound = env.bagBound or false }
     end }
+    ItemLocation = {CreateFromBagAndSlot = function() return {} end, CreateFromEquipmentSlot = function() return {} end}
     TooltipDataProcessor = {
         AddTooltipPreCall = function(_, fn) env.pre = fn end,
         AddTooltipPostCall = function(_, fn) env.post = fn end,
     }
     UIParent, AuctionHouseFrame = widget(), widget()
-    CreateFrame = function()
+    CreateFrame = function(_, _, parent, template)
         local frame = widget()
+        frame.parent, frame.template = parent, template
         table.insert(env.frames, frame)
         return frame
     end
+    Settings = {
+        RegisterCanvasLayoutCategory = function(panel, name) return {panel=panel, name=name} end,
+        RegisterAddOnCategory = function(category) env.category = category end,
+    }
     for line in io.lines("MarketSense/MarketSense.toc") do
         local path = line:match("^([^#].-%.lua)%s*$")
         if path then assert(loadfile("MarketSense/" .. path:gsub("\\", "/")))("MarketSense", env.ns) end
@@ -143,7 +163,6 @@ return function(locale, saved)
     function env:reply()
         self:deliver()
         self:tick()
-        self:event("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     end
     function env:drain()
         for _ = 1, 1000 do
@@ -161,9 +180,12 @@ return function(locale, saved)
         function t:GetPrimaryTooltipInfo() return self.info end
         function t:GetProcessingTooltipInfo() return self.info end
         function t:AddDoubleLine(label, value) self.lines[#self.lines + 1] = label .. " " .. value end
-        function t:AddLine(label) self.lines[#self.lines + 1] = label end
+        function t:AddLine(label, r, g, b)
+            self.lines[#self.lines + 1] = label
+            self.colors[label] = {r,g,b}
+        end
         function t:RebuildFromTooltipInfo()
-            self.lines = {}
+            self.lines, self.colors = {}, {}
             env.pre(self, self.data)
             env.post(self, self.data)
         end

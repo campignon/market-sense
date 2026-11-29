@@ -54,7 +54,6 @@ function Scanner.close()
     finish("interrupted")
     request, receipt, dirty = nil, nil, nil
     Scanner.opened, Scanner.market = false, ns.Client.offlineMarket()
-    ns.Catalog.filtered = false
 end
 
 local function joinable()
@@ -127,7 +126,6 @@ local function beginReading(job)
     job.contested = job.contested or receipt.contested or (request and request.market == job.market)
     job.total, job.receivedAt, job.signature = receipt.total, receipt.at, receipt.signature
     ns.Scanner.phase(job, "reading")
-    ns.Catalog.start(job)
     job.nextCheck = GetTime()+1
     job.worker = coroutine.create(function() ns.Reader.run(job) end)
 end
@@ -168,9 +166,9 @@ function Scanner.start()
     local blocker = Scanner.blocker()
     if blocker then ns.Diagnostics.log("manual blocked="..blocker) return false end
     local now = GetTime()
-    local job = {market=Scanner.market, start=now, phaseAt=now, phase="waiting", times={}, missing={}, examples={}, issueExamples={}, firstEvents={},
+    local job = {market=Scanner.market, start=now, phaseAt=now, phase="waiting", times={}, missing={}, issueExamples={}, firstEvents={},
         read=0, ids=0, pendingRows=0, pendingIDs=0, loads=0, deferred=0, unresolved=0, invalid=0,
-        differences=0, uncertain=0, retained=0, events=0, itemEvents=0, browseEvents=0, externalCalls=0}
+        events=0, itemEvents=0, externalCalls=0}
     Scanner.job, Scanner.result = job, nil
     ns.Diagnostics.log("manual market="..job.market)
     if reusable() then
@@ -254,7 +252,6 @@ function Scanner.tick()
         end
         job.lastCheck, job.nextCheck = now, now+1
     end
-    ns.Catalog.tick(job)
     job.sliceEnd = debugprofilestop()+3
     local ok, err = coroutine.resume(job.worker)
     if not ok then
@@ -262,8 +259,8 @@ function Scanner.tick()
         local known = err == "changed" or err == "invalidRows" or err == "marketChanged"
         finish(known and err or "readError")
     elseif coroutine.status(job.worker) == "dead" then
-        if receipt and receipt.signature == job.signature then receipt.used = not job.partial end
-        if job.partial then finish(job.freshListings == 0 and "noFreshPrices" or "partial")
+        if receipt and receipt.signature == job.signature then receipt.used = not job.readIssues end
+        if job.readIssues then finish(job.freshListings == 0 and "noFreshPrices" or "readIssues")
         else finish("success") end
     end
 end

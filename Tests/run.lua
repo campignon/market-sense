@@ -16,7 +16,8 @@ end
 loadModule("Core")
 loadModule("Pricing/Statistics")
 loadModule("Pricing/Identity")
-local suites = { "PricingSpec", "ScanSpec", "TooltipSpec" }
+loadModule("Pricing/Recommendation")
+local suites = { "PricingSpec", "RecommendationSpec", "ScanSpec", "TooltipSpec" }
 for _, suite in ipairs(suites) do
     assert(loadfile("Tests/" .. suite .. ".lua"))(ns, test, equal, loadModule)
 end

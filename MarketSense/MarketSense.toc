@@ -2,7 +2,7 @@
 ## Title: MarketSense
 ## Notes: Observed auction buyouts and vendor prices.
 ## Notes-frFR: Achats immédiats observés à l'hôtel des ventes et prix de revente au marchand.
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: MarketSenseDB
 ## SavedVariablesPerCharacter: MarketSenseLastHouse
 
@@ -11,12 +11,13 @@ Locales\enUS.lua
 Locales\frFR.lua
 Pricing\Statistics.lua
 Pricing\Identity.lua
+Pricing\Recommendation.lua
 Database\Storage.lua
 Diagnostics.lua
 AuctionHouse\Client.lua
-AuctionHouse\Catalog.lua
 AuctionHouse\Reader.lua
 AuctionHouse\Scanner.lua
 UI\AuctionHousePanel.lua
 UI\Tooltips.lua
+UI\Options.lua
 Events.lua

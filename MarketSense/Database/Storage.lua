@@ -1,6 +1,13 @@
 local _, ns = ...
 local Storage = {}
 ns.Storage = Storage
+Storage.defaults = {enabled=true, minGain=100, minPercent=20, maxAgeHours=24}
+
+function Storage.validPreference(key, value)
+    if key == "enabled" then return type(value) == "boolean" end
+    if key == "minGain" then return ns.integer(value) end
+    return (key == "minPercent" or key == "maxAgeHours") and ns.finite(value) and value >= 0
+end
 
 local function validPrices(row)
     return type(row) == "table"
@@ -17,9 +24,6 @@ local function validSnapshot(snapshot, checkpoint)
         or not ns.integer(snapshot.itemCount) or not ns.integer(snapshot.listings) then
         return false
     end
-    if snapshot.retained ~= nil and not ns.integer(snapshot.retained) then return false end
-    if snapshot.partial ~= nil and type(snapshot.partial) ~= "boolean" then return false end
-    if snapshot.catalogChecked ~= nil and type(snapshot.catalogChecked) ~= "boolean" then return false end
     for _, field in ipairs({"issues", "commodities"}) do
         if snapshot[field] ~= nil and type(snapshot[field]) ~= "table" then return false end
         for id, value in pairs(snapshot[field] or {}) do
@@ -33,7 +37,6 @@ local function validSnapshot(snapshot, checkpoint)
         if type(key) ~= "string" or not validPrices(row) then return false end
         local id = key:match("^(%d+)$") or key:match("^(%d+)/")
         if not id or id == "0" then return false end
-        if row.observed ~= nil and type(row.observed) ~= "boolean" then return false end
         if row.at ~= nil then
             if not ns.integer(row.at) or row.at <= 0 or row.at > snapshot.scannedAt then return false end
         else
@@ -57,6 +60,10 @@ function Storage.open(saved)
         if type(key) ~= "string" or not validSnapshot(snapshot) then saved.markets[key] = nil end
     end
     saved.schemaVersion = 2
+    if type(saved.preferences) ~= "table" then saved.preferences = {} end
+    for key, default in pairs(Storage.defaults) do
+        if not Storage.validPreference(key, saved.preferences[key]) then saved.preferences[key] = default end
+    end
     saved.lastRequestAt, saved.lastManualRequestAt = nil, nil
     for _, key in ipairs({"pendingAt", "lastResponseAt"}) do
         if not ns.integer(saved[key]) or saved[key] == 0 then saved[key] = nil end

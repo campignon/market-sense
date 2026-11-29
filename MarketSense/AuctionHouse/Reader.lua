@@ -150,33 +150,14 @@ local function verifyOverlap(job, volumes, groups, issues, identify, checkpoint)
     end
 end
 
-local function publish(job, volumes, groups, issues, commodity, checkpoint)
-    ns.Scanner.phase(job, "verifying")
-    local checked = ns.Catalog.compare(job, volumes, issues, checkpoint)
+local function publish(job, groups, issues, commodity, checkpoint)
     ns.Scanner.phase(job, "calculating")
     local snapshot = {items={}, issues=issues, commodities={}, scannedAt=job.receivedAt,
-        itemCount=0, listings=0, catalogChecked=checked}
-    local prior = ns.Storage.get(job.market)
-    local retained = {}
-    local incomplete = not checked or next(issues) ~= nil
-    for key, row in pairs(prior and prior.items or {}) do
-        local id = tonumber(key:match("^%d+"))
-        if incomplete and volumes[id] == nil then issues[id] = issues[id] or "absenceUncertain" end
-        if issues[id] or not checked then
-            -- Retain all known variants of an uncertain ID with their true age.
-            local copy = {min=row.min, median=row.median, max=row.max, listings=row.listings, quantity=row.quantity,
-                at=row.at or prior.scannedAt, observed=row.observed}
-            snapshot.items[key], retained[id] = copy, true
-            if prior.commodities and prior.commodities[id] then snapshot.commodities[id] = true end
-        end
-        checkpoint()
-    end
-    volumes = nil
+        itemCount=0, listings=0}
     for id, variants in pairs(groups) do
-        if not retained[id] and (not issues[id] or issues[id] == "volume") then
+        if not issues[id] then
             for key, group in pairs(variants) do
                 local row = ns.Statistics.finish(group, function() checkpoint(true) end)
-                if not checked or issues[id] then row.observed = true end
                 snapshot.items[key] = row
                 snapshot.listings = snapshot.listings + row.listings
                 checkpoint()
@@ -187,17 +168,26 @@ local function publish(job, volumes, groups, issues, commodity, checkpoint)
         groups[id] = nil
         checkpoint()
     end
-    for _ in pairs(retained) do job.retained = job.retained + 1 checkpoint() end
-    for id, reason in pairs(issues) do
-        job.uncertain = job.uncertain + 1
-        if ns.Diagnostics.enabled and reason ~= "volume" and #job.issueExamples < 6 then
+    if ns.Diagnostics.enabled then
+        for id, reason in pairs(issues) do
             job.issueExamples[#job.issueExamples+1] = id.."="..reason
+            if #job.issueExamples == 6 then break end
         end
-        checkpoint()
     end
-    snapshot.partial = not checked or job.uncertain > 0
-    snapshot.retained = job.retained
-    job.partial, job.freshListings = snapshot.partial, snapshot.listings
+    job.readIssues, job.freshListings = next(issues) ~= nil, snapshot.listings
+    if job.readIssues then
+        if snapshot.listings == 0 then return end
+        local prior = ns.Storage.get(job.market)
+        for key, row in pairs(prior and prior.items or {}) do
+            local id = tonumber(key:match("^%d+"))
+            if issues[id] then
+                snapshot.items[key] = {min=row.min, median=row.median, max=row.max, listings=row.listings,
+                    quantity=row.quantity, at=row.at or prior.scannedAt}
+                if prior.commodities and prior.commodities[id] then snapshot.commodities[id] = true end
+            end
+            checkpoint()
+        end
+    end
     ns.Scanner.phase(job, "publishing")
     snapshot.duration = GetTime() - job.start
     if not ns.Storage.replace(job.market, snapshot, checkpoint, function()
@@ -309,5 +299,5 @@ function Reader.run(job)
         verifyOverlap(job, volumes, groups, issues, identify, checkpoint)
     end
     links, classes = nil, nil
-    publish(job, volumes, groups, issues, commodity, checkpoint)
+    publish(job, groups, issues, commodity, checkpoint)
 end

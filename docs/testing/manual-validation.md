@@ -14,16 +14,23 @@ Use this checklist to verify client behavior that the offline tests simulate. Re
 - [ ] Start a manual scan and try a second click while it is running. Check that only one MarketSense job starts. On a market of roughly 300,000 listings, open your bags during the scan, watch the rows read and the separate counts of pending item IDs and listings, and record the reading, loading and calculation times.
 - [ ] Compare a stackable lot’s unit price and quantity with the native auction house. Check that a bid-only listing contributes no buyout price. For two pieces of equipment with the same item ID and different suffixes, compare their buyouts separately. On a variant with few offers, check all three prices and the listing count.
 
-## Coverage, interruption and persistence
+## Updated observations, interruption and persistence
 
-- [ ] Start a native search during catalog pagination. Check that you can continue using the auction house. On a busy commodity, inspect the coverage label if volumes differ. Verify the prices and dates of any retained observations, including after logging back in. Check that an absent variant of an affected ID shows uncertainty.
+- [ ] Scan a busy commodity twice. When the number of offers falls, verify the second scan's prices, counts and timestamp. Run a native search during a scan and check that MarketSense leaves the search results available.
 - [ ] In separate attempts, close the auction house while waiting for a response and while reading listings. Verify that previously published observations remain available. After an unanswered request, check the button when the wait expires. After a fresh response, check the local countdown across `/reload` and a character change. Expiry alone should send no request.
-- [ ] After a subsequent scan with consistent coverage, check a variant that has disappeared. Its tooltip should report that no buyout was observed. Verify that prices saved for other markets are still available.
+- [ ] After a subsequent usable scan, check a variant that has disappeared. Its tooltip should report that no buyout was observed. Verify that prices saved for other markets are still available.
 
 ## Tooltips and markets
 
 - [ ] Check English and French tooltips in bags, equipment, loot, quest rewards, chat links and auction results. Include a stack, an item with no vendor value, a bind-on-pickup item and a tradeable item that became soulbound. Check pinned and comparison tooltips and move rapidly between items to catch duplicate or stale lines.
 - [ ] Visit Alliance, Horde and neutral auctioneers. Compare characters on different rulesets or factions and check which market the tooltip shows after reconnecting.
+
+## Sell recommendations and options
+
+- [ ] At a faction house and at Blackwater, compare a successful sale mail's cut with 5% and 15% of the lot price respectively, rounded down to copper. Check a tradeable item whose minimum clears both thresholds, one where only the median clears them, and one where neither qualifies.
+- [ ] Compare a single item and a stack around the absolute gain threshold. Inspect a bound vendor-sellable copy before scanning and a copy the vendor refuses. Check the green auction line and gold vendor line in both languages.
+- [ ] In Options → AddOns → MarketSense, edit gold, silver and copper, enter a percentage above 100, and try zero for each gain threshold. Shorten the maximum age until a tradeable item's recommendation disappears. Its prices and age should remain visible.
+- [ ] Toggle recommendations, including on pinned tooltips. Reopen the panel, change characters and reload to verify account persistence. Use Defaults and check that recommendations are enabled with 1 silver, 20% and 24 hours.
 
 ## Collecting a diagnostic report
 

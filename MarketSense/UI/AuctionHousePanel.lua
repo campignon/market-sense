@@ -61,7 +61,6 @@ function Panel.refresh()
         local details = L.summary:format(ns.count(snapshot.itemCount, "oneItem", "manyItems"),
             ns.count(snapshot.listings, "oneListing", "manyListings"),
             ns.number(math.floor(snapshot.duration + 0.5)))
-        if snapshot.partial then details = details .. L.partialSummary:format(ns.number(snapshot.retained or 0)) end
         frame.details:SetText(details)
     else
         frame.last:SetText(L.never)
@@ -89,7 +88,7 @@ function Panel.refresh()
         status = L.pendingItems:format(ns.number(job.pendingIDs), ns.number(job.pendingRows))
     elseif result and not job then
         local message = L[result]
-        if result ~= "success" and result ~= "partial" and result ~= "noFreshPrices" then
+        if result ~= "success" and result ~= "readIssues" and result ~= "noFreshPrices" then
             message = L.failedPhase:format(L[scanner.resultPhase], message)
             if ns.Storage.get(scanner.resultMarket) then message = message .. " " .. L.kept end
         end

@@ -6,6 +6,19 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- English and French tooltip recommendations for selling the hovered stack at the auction house or to a vendor. The calculation tries the minimum and then the weighted median, applying the house commission and both player thresholds.
+- A native MarketSense options page with account-wide settings for recommendations, minimum net and relative gains, maximum observation age and a reset to defaults.
+
+### Changed
+
+- Each usable scan publishes the buyouts, counts and observation time of the listings it read. A read or identification failure preserves the affected prices at their original time.
+
+### Removed
+
+- Auction catalog requests, volume cross-checks and partial-coverage labels.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
