@@ -1,10 +1,13 @@
 local _, ns = ...
 local Storage = {}
 ns.Storage = Storage
-Storage.defaults = {enabled=true, minGain=100, minPercent=20, maxAgeHours=24}
+Storage.defaults = {enabled=true, minGain=100, minPercent=20, maxAgeHours=24,
+    showDisenchant=true, recommendDisenchant=true}
 
 function Storage.validPreference(key, value)
-    if key == "enabled" then return type(value) == "boolean" end
+    if key == "enabled" or key == "showDisenchant" or key == "recommendDisenchant" then
+        return type(value) == "boolean"
+    end
     if key == "minGain" then return ns.integer(value) end
     return (key == "minPercent" or key == "maxAgeHours") and ns.finite(value) and value >= 0
 end

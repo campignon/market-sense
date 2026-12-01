@@ -5,9 +5,9 @@ local function at(vendor, low, median, quantity, prefs, house)
     return choose(prefs or options, true, vendor, quantity, {min=low, median=median, max=100000}, 0, house or "Alliance")
 end
 
-test("minimum then median can qualify, maximum cannot", function()
+test("only the minimum can qualify", function()
     eq(at(500, 631, 631), "auction") -- 631 - 31 - 500 = 100, exactly 20%.
-    eq(at(500, 629, 631), "auction")
+    eq(at(500, 629, 631), "merchant")
     eq(at(500, 629, 630), "merchant")
 end)
 
@@ -78,10 +78,37 @@ end)
 test("invalid decision inputs produce no channel", function()
     for _, value in ipairs({0, -1, math.huge, 0/0, "2"}) do
         eq(at(10, value, 200), nil)
-        eq(at(10, 1, value), nil)
+        eq(at(10, 1, value), "merchant")
         eq(at(10, 1, 200, value), nil)
     end
-    eq(at(10, 25, 20), nil)
+    eq(at(10, 25, 20), "merchant")
     eq(at(-1, 20, 20), nil)
     eq(choose({enabled=false}, false, 1), nil)
+end)
+
+test("three channels use the same thresholds, direct sale wins equal net proceeds", function()
+    local prefs = {enabled=true, recommendDisenchant=true, minGain=100, minPercent=20, maxAgeHours=24}
+    local function compare(gross, net, tradeable, known, vendor, age)
+        return choose(prefs, tradeable, vendor, 1, {min=gross}, age or 0, "Alliance", known, net)
+    end
+    eq(compare(3157,2000,true,true,1000), "auction")
+    eq(compare(2105,3000,true,true,1000), "disenchant")
+    eq(compare(842,900,true,true,1000), "merchant")
+    eq(compare(1157,1150,true,true,1000), "merchant")
+    eq(compare(nil,3000,false,true,1000), "disenchant")
+    eq(compare(nil,500,false,true,1000), "merchant")
+    eq(compare(3157,3000,true,true,1000), "auction")
+    eq(compare(3157,3000.01,true,true,1000), "disenchant")
+    eq(compare(2105,3000,true,false,1000), "auction")
+    eq(compare(nil,3000,false,nil,1000), "merchant")
+    eq(compare(nil,3000,true,true,1000), nil)
+    eq(compare(2105,3000,true,true,1000,86401), nil)
+    eq(compare(2105,3000,true,true,nil), nil)
+    eq(compare(nil,100,false,true,0), "disenchant")
+    eq(compare(nil,99,false,true,0), nil)
+    eq(compare(nil,1200,false,true,1000), "disenchant")
+    prefs.recommendDisenchant = false
+    eq(compare(nil,3000,false,true,1000), "merchant")
+    prefs.enabled = false
+    eq(compare(nil,3000,false,true,1000), nil)
 end)

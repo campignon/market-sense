@@ -12,6 +12,8 @@ Locales\frFR.lua
 Pricing\Statistics.lua
 Pricing\Identity.lua
 Pricing\Recommendation.lua
+Data\DisenchantData.lua
+Pricing\Disenchant.lua
 Database\Storage.lua
 Diagnostics.lua
 AuctionHouse\Client.lua

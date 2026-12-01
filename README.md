@@ -1,6 +1,6 @@
 # MarketSense
 
-MarketSense helps you decide where to sell an item in World of Warcraft Forever. Hover over it to see the vendor sell price, buyout prices from your last Auction House scan and, when there is enough information, a sell recommendation.
+MarketSense helps you decide whether to sell or disenchant an item in World of Warcraft Forever. Hover over it to compare the vendor price, buyout prices from your last Auction House scan and the materials you could get from disenchanting equipment.
 
 ## Scan the Auction House
 
@@ -14,12 +14,19 @@ If MarketSense cannot read an item during a scan, it keeps any previously saved 
 
 ## Sell recommendations
 
-For the quantity shown in the tooltip, MarketSense compares what a vendor would pay with what you could earn on the Auction House after its cut. The difference is your total net gain. If the quantity is unknown, MarketSense uses one item.
+For the quantity shown in the tooltip, MarketSense compares what a vendor pays with what you could earn by auctioning the item or its materials after the Auction House cut. The difference is your total net gain. If the quantity is unknown, MarketSense uses one item.
 
-- **Sell on the Auction House** appears in green if the minimum buyout gives a positive gain that meets both your minimum amount and your minimum percentage. If the minimum price falls short, MarketSense tries the median.
-- **Sell to a vendor** appears in gold if neither price qualifies and the vendor buys the item. An item you cannot auction, such as a soulbound item, can receive this recommendation even before your first scan.
+- **Sell on the Auction House** appears in green when selling the item at its minimum buyout is the most profitable qualifying action. Selling directly takes priority in a tie.
+- **Disenchant** appears in purple when your character can disenchant the item and the expected proceeds from selling its materials offer the highest qualifying gain. This can include soulbound equipment.
+- **Sell to a vendor** appears in gold when the vendor buys the item and no eligible alternative meets your thresholds.
 
 For a tradeable item, a recommendation needs recent buyout prices and a known vendor value. If that value is zero, only a positive gain and the minimum amount are required. The prices come from listings seen during the scan. A recommendation does not guarantee a sale.
+
+## Disenchanting
+
+For supported equipment, the tooltip shows the materials you can receive from one item, their quantities and their chances. Beside each material is its lowest recent buyout per unit at the same Auction House, before the auction cut. A missing or old price leaves that material's price blank. Any character can see this information.
+
+When every material has a recent price, **Average net Auction House value** shows what you could earn on average by disenchanting the hovered quantity and selling the materials after the auction cut. Prices and the total are displayed to the nearest copper. The calculation and recommendation use the full precision of the observed prices. Individual results can vary. Camping bonuses are excluded.
 
 ## Options
 
@@ -31,10 +38,12 @@ Open **Options → AddOns → MarketSense**. These settings apply to all charact
 | Minimum gain | 1 silver |
 | Minimum gain (%) | 20% |
 | Maximum price age (hours) | 24 |
+| Show disenchanting information | On |
+| Include disenchanting in recommendations | On |
 
-Set the minimum amount in gold, silver and copper. The minimum percentage is relative to the total vendor sell price and can exceed 100%. Both thresholds must be met. Set either to zero to disable it. The age limit applies only to recommendations that use Auction House prices. Older prices and their age stay visible.
+Set the minimum amount in gold, silver and copper. The minimum percentage is relative to the total vendor sell price and can exceed 100%. Both thresholds must be met. Set either to zero to disable it. The age limit applies to recommendations and to the estimated value of materials. Older Auction House prices and their age stay visible.
 
-Changes apply immediately. Click **Defaults** to restore all four settings.
+You can hide the material list while keeping disenchant recommendations, or keep the list and turn those recommendations off. The main recommendation setting controls all three suggestions. Changes apply immediately. Click **Defaults** to restore the account settings.
 
 ## Compatibility
 
@@ -52,6 +61,7 @@ Run the regression suite from the repository root with Lua and its standard libr
 
 ```sh
 lua Tests/run.lua
+python -B -m unittest discover -s Tests -p test_update_disenchant.py
 ```
 
 The suite tests pricing directly and loads the addon manifest against simulated WoW APIs. To benchmark the reader separately, run `lua Tests/Benchmark.lua`.
@@ -59,9 +69,10 @@ The suite tests pricing directly and loads the addon manifest against simulated 
 ## Technical documentation
 
 - [Architecture, pricing rules and benchmark results](docs/architecture.md)
+- [Disenchanting data and developer update procedure](docs/disenchanting-data.md)
 - [In-game validation checklist and diagnostic reports](docs/testing/manual-validation.md)
 - [Deployment guide](docs/deployment.md)
 
 ## License
 
-Copyright (c) 2026 KeludOdebu. MarketSense is distributed under the [MIT License](LICENSE).
+Copyright (c) 2026 KeludOdebu. The existing MarketSense code and released versions 0.1.0 and 0.2.0 carry the MIT license. The local disenchanting tables incorporate third-party material with separate terms. Redistribution of this development version is pending review. [MarketSense license](LICENSE) · [Third-party notices](MarketSense/THIRD_PARTY_NOTICES.md)

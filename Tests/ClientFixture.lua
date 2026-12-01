@@ -55,6 +55,10 @@ return function(locale, saved)
         return env.faction
     end
     C_GameRules = { IsGameRuleActive = function(rule) return env.rules[rule] or false end }
+    C_SpellBook = {IsSpellKnown = function(id) return id == 13262 and env.enchanter == true end}
+    C_TradeSkillUI = {GetProfessionInfoBySkillLineID = function(id)
+        if id == 333 then return {skillLevel=env.enchantingRank} end
+    end}
     GetTime = function() return env.uptime end
     GetServerTime = function() return math.floor(env.now) end
     debugprofilestop = function() return 0 end
@@ -96,13 +100,16 @@ return function(locale, saved)
             local item, id = lookup(link)
             return id, nil, nil, nil, nil, item.class or 7
         end,
-        GetDetailedItemLevelInfo = function(link) return (lookup(link)).level end,
+        GetDetailedItemLevelInfo = function(link)
+            local item = lookup(link)
+            return item.level, false, item.sparseLevel
+        end,
         IsItemDataCachedByID = function(id) return not (lookup(id)).cold end,
         GetItemInfo = function(link)
             local item = lookup(link)
             if item.cold then return nil end
-            return "item", "item:" .. select(2, lookup(link)), nil, nil, nil, nil, nil, nil, nil, nil,
-                item.vendor, nil, nil, item.bind
+            return item.name or "item", "item:" .. select(2, lookup(link)), item.quality, item.level, nil,
+                nil, nil, nil, nil, item.icon, item.vendor, item.class or 7, nil, item.bind
         end,
         RequestLoadItemDataByID = function(id) env.loads[id] = (env.loads[id] or 0) + 1 end,
         GetItemLinkByGUID = function() return env.guidLink end,

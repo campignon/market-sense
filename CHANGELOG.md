@@ -6,6 +6,15 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- Equipment tooltips show possible disenchanting materials, their quantities, chances and recent minimum Auction House prices per unit, even on characters without Enchanting. When every material has a price, **Average net Auction House value** shows the expected proceeds after the auction cut for the quantity shown.
+- A purple **Disenchant** recommendation appears when the character can disenchant the item and the materials offer the best qualifying return. Two account settings control the material list and the recommendation independently.
+
+### Changed
+
+- Recommendations use the minimum buyout for both equipment and materials. The median and maximum remain visible. Selling the item directly takes priority when both options have the same net value.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

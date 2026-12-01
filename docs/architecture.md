@@ -39,7 +39,7 @@ WoW persists `MarketSenseDB` across the account and `MarketSenseLastHouse` per c
 | `markets[marketKey]`, `pendingAt`, `pendingMarket`, `lastResponseAt` | Market snapshots, outstanding dispatch time and house, and last fresh response time. Diagnostics can also save a bounded report. |
 | Market snapshot | Receipt time, duration, fresh item and listing counts, variant aggregates, confirmed commodities and per-ID read errors. |
 | Variant aggregate | Minimum, median, maximum, priced units and listing count. An optional `at` preserves an earlier observation's time. |
-| `preferences` | Account-wide recommendation toggle, minimum extra gain in copper, minimum relative gain in percent and maximum age in hours. Missing or invalid preferences receive the corresponding defaults. |
+| `preferences` | Account-wide recommendation toggle, minimum extra gain in copper, minimum relative gain in percent, maximum age in hours, and independent booleans for disenchanting information and recommendations. Missing or invalid preferences receive the corresponding defaults. |
 
 ## Markets, prices and tooltips
 
@@ -53,13 +53,15 @@ Unit price is the lot buyout in copper divided by quantity. For each variant, th
 
 `Pricing/Recommendation.lua` takes the hovered copy's auction eligibility, effective unit vendor price, quantity, observed prices, age, Auction House and account preferences. The module runs in plain Lua. Bag and equipment slots supply native auction eligibility, binding and stack count. Loot, quest and mail tooltips use the quantity of the matching slot. A known vendor refusal has zero proceeds. An unavailable vendor price leaves the decision open.
 
-A copy that can only be sold to a vendor gets the vendor recommendation. For a tradeable item, observations are eligible up to and including the configured age, measured from the variant's actual observation time. The engine evaluates the minimum first and then the median. Each evaluation uses the quantity shown in the tooltip, or one item if the quantity is unknown.
+For a tradeable copy, the engine requires a fresh minimum for its exact variant before recommending any action. The configured age limit is inclusive and applies to each price individually. Each calculation uses the hovered quantity, or one item if unknown. Direct sale uses the following calculation.
 
 1. Multiply the observed unit price by quantity and round the estimated total price to the nearest copper, with half a copper rounded up.
 2. Deduct the auction cut, rounded down to whole copper on the sale total. Recorded Forever sales show a 5% cut at Alliance and Horde Auction Houses and 15% at the neutral Auction House. The deposit is returned on sale. [Forever sale measurements](https://wowfah.com/guides/wow-forever-auction-house-cut-and-deposit)
 3. Subtract the vendor proceeds for the same quantity. The gain must be positive and reach both configured thresholds. Relative gain is 100 times the gain divided by the vendor proceeds. Zero disables the corresponding threshold. When vendor proceeds are zero, only the absolute threshold and positive gain apply.
 
-A qualifying price gives the green auction recommendation. If neither price qualifies and the vendor buys the copy, the tooltip gives the gold vendor recommendation. Missing, invalid or expired observations leave a tradeable item without a recommendation. Asking prices and recommendations do not guarantee a sale.
+Disenchanting uses the same thresholds and market. The pure resolver reads native class, quality and base item level against embedded bands and exclusions. For each material, the valuation multiplies its mean units per disenchantment by its recent minimum. A proportional cut on the expected proceeds approximates future material sales. Eligible alternatives compete on net value before display rounding, with the direct auction winning a tie. A vendor who buys the copy is the remaining option. Bound items can qualify for disenchanting. Material prices or spell eligibility can be missing while the ordinary vendor and auction comparison still works. [Data and calculation details](disenchanting-data.md)
+
+The tooltip reads the current item's base level from the third result of `C_Item.GetDetailedItemLevelInfo`. The equipment price key continues to use the effective level. Native names and icons load independently of the price lookup. Pending item IDs are associated with the tooltip and its primary data, so a late event can refresh the visible item. Knowing spell 13262 allows the recommendation for bands with zero skill requirement. A positive requirement also needs a known Enchanting rank from skill line 333. [Forever item API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua) · [Forever spell book API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/SpellBookDocumentation.lua)
 
 The native Settings canvas uses Blizzard's gold, silver and copper input. Updating a preference or restoring defaults rebuilds visible item tooltips. [Forever money input](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_MoneyFrame/Shared/MoneyInputFrame.lua)
 
