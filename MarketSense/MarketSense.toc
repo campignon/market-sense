@@ -1,5 +1,6 @@
 ## Interface: 16001
 ## Title: MarketSense
+## X-License: GPL-3.0-only
 ## Notes: See Auction House buyout prices, vendor sell prices and sell recommendations in item tooltips.
 ## Notes-frFR: Consultez les prix d'achat immédiat à l'hôtel des ventes, les prix marchands et les recommandations de vente dans les infobulles.
 ## Version: 0.2.0

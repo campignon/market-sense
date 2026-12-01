@@ -36,9 +36,23 @@ python -B -m unittest discover -s Tests -p test_update_disenchant.py
 
 The maintenance guide covers prerequisites, failed checks and the review required for removed levels or restrictions. [Disenchanting data maintenance](disenchanting-data.md#review-and-regenerate)
 
+## Package the addon
+
+Use a clean checkout of the release tag. From the repository root, build the installable ZIP in PowerShell.
+
+```powershell
+$tag = 'v0.3.0'
+$name = 'MarketSense-' + $tag.Substring(1)
+git -c core.autocrlf=false archive --format=zip "--output=dist/$name.zip" --prefix=MarketSense/ --add-file=LICENSE "${tag}:MarketSense"
+```
+
+Check that the ZIP contains every TOC entry and the three notices under `MarketSense/` (`LICENSE`, `THIRD_PARTY_NOTICES.md` and `Data/DisenchantBuddy-LICENSE.txt`). Upload only the installable ZIP. Keep `dist/disenchant-review/` local.
+
+Link the public release tag next to the addon download. GitHub offers the tagged repository as **Source code (zip)** and **Source code (tar.gz)** automatically. The tag contains the Lua source, both data generation scripts and their instructions. Use the data check above to verify that the pinned inputs are accessible and reproduce the shipped tables. Keep access to the matching sources and necessary inputs available for as long as the installer is offered. [Data maintenance](disenchanting-data.md#review-and-regenerate) · [GPLv3, sections 1 and 6(d)](https://www.gnu.org/licenses/gpl-3.0.html)
+
 ## Publish the release notes
 
-1. After validating the version, finalize the notes with the applicable limitations. Describe only the automated checks and in-game scenarios confirmed by publication time.
+1. After validating the version, finalize the notes with the applicable limitations and a link to the source at `https://github.com/campignon/market-sense/tree/vX.Y.Z`, using the actual release tag. Describe only the automated checks and in-game scenarios confirmed by publication time.
 2. Include the finalized file in the release commit, then tag that commit `vX.Y.Z`.
 3. Use the Markdown from the tagged commit as the GitHub release description. Retrieve it with `git show vX.Y.Z:docs/releases/vX.Y.Z.md` and verify that the description matches it exactly before publishing.
 

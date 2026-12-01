@@ -75,4 +75,6 @@ The suite tests pricing directly and loads the addon manifest against simulated 
 
 ## License
 
-Copyright (c) 2026 KeludOdebu. The existing MarketSense code and released versions 0.1.0 and 0.2.0 carry the MIT license. The local disenchanting tables incorporate third-party material with separate terms. Redistribution of this development version is pending review. [MarketSense license](LICENSE) · [Third-party notices](MarketSense/THIRD_PARTY_NOTICES.md)
+Copyright (c) 2026 KeludOdebu. Starting with **v0.3.0**, MarketSense is licensed under the **GNU General Public License, version 3 only** (`GPL-3.0-only`). Versions 0.1.0 and 0.2.0 were released under MIT. [GPLv3](LICENSE) · [v0.1.0 license](https://github.com/campignon/market-sense/blob/v0.1.0/LICENSE) · [v0.2.0 license](https://github.com/campignon/market-sense/blob/v0.2.0/LICENSE)
+
+The disenchanting tables include contributions from DisenchantBuddy and numeric game data. Their origins, applicable terms and outstanding redistribution questions are documented in the addon. [Third-party notices](MarketSense/THIRD_PARTY_NOTICES.md)

@@ -13,6 +13,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Changed
 
+- Starting with v0.3.0, MarketSense is licensed under the GNU General Public License, version 3 only.
 - Recommendations use the minimum buyout for both equipment and materials. The median and maximum remain visible. Selling the item directly takes priority when both options have the same net value.
 
 ## [0.2.0] - 2026-11-29
