@@ -47,7 +47,7 @@ You can hide the material list while keeping disenchant recommendations, or keep
 
 ## Compatibility
 
-MarketSense targets **WoW Forever 1.60.1, build 71139, interface 16001**. Version 0.2.0 has been tested in game. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.2.0](docs/releases/v0.2.0.md)
+MarketSense targets **WoW Forever 1.60.1, build 71139, interface 16001**. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.3.0](docs/releases/v0.3.0.md)
 
 ## Installation
 
