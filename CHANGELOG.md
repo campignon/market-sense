@@ -6,6 +6,19 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-01
+
+### Added
+
+- Tooltips for supported equipment show possible disenchanting materials, quantities, estimated chances and the lowest recent Auction House buyout per unit. When every material has a recent price, the tooltip shows the average value after the auction cut for the quantity of equipment shown.
+- A purple **Disenchant** recommendation appears when the character can disenchant the item and selling the materials offers the highest return that meets the player's gain settings.
+- Two account-wide settings independently control disenchanting information and its use in recommendations. Both default to on.
+
+### Changed
+
+- Starting with v0.3.0, MarketSense is licensed under the GNU General Public License, version 3 only.
+- Recommendations use only minimum buyouts for items and materials. The median and maximum remain visible for reference. A direct Auction House sale takes priority when it ties with disenchanting.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

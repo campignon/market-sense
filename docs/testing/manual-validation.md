@@ -27,10 +27,18 @@ Use this checklist to verify in game what the offline tests simulate. Record the
 
 ## Sell recommendations and options
 
-- [ ] Check the Auction House cut in the mail from a successful sale. Compare it with 5% of the total price at a faction Auction House and 15% at a neutral Auction House, rounded down to whole copper. Check three tradeable items. For the first, the minimum buyout should meet both gain thresholds. For the second, only the median should qualify. For the third, neither price should qualify.
+- [ ] Check the Auction House cut in sale mail against 5% at a faction Auction House or 15% at a neutral Auction House, rounded down to whole copper. Check a tradeable item whose minimum meets both thresholds and another where only the median would qualify. Only the first qualifies for direct auction.
 - [ ] Compare one item with several of the same item. Choose quantities that put the total net gain just below and just above the minimum amount. Before scanning, check a bound item a vendor buys and one the vendor refuses. Check the green Auction House and gold vendor recommendations in both languages.
 - [ ] In **Options → AddOns → MarketSense**, edit gold, silver and copper, enter a percentage above 100 and try zero for each gain threshold. Lower **Maximum price age (hours)** until a tradeable item's recommendation disappears. Its prices and their age should stay visible.
 - [ ] Turn recommendations off and on, including on pinned tooltips. Reopen the options, change characters and reload to check that your choices are saved across the account. Click **Defaults** and check that recommendations are enabled with 1 silver, 20% and 24 hours.
+
+## Disenchanting in Forever
+
+- [ ] Compare a non-enchanter and a newly trained enchanter. Check the same bound item on both. Materials should be visible on either character. Check whether the novice can actually disenchant an inexpensive item in a high-level band before relying on the purple recommendation.
+- [ ] Try items 6266 and 9770, a shield, a held-in-offhand armor item, an uncommon weapon of item level 21–30, and a high-level rare. Check the displayed materials and the effective and base levels of a variant. Verify that wands 11287 and 11290, forbidden item 4614 and custom-loot item 276538 have no disenchanting section.
+- [ ] Compare each material's displayed unit price with the minimum in its own tooltip for the same market. Check the average net value after the 5% faction or 15% neutral cut. Hover multiple items and verify that only the total scales with the quantity. Check a direct sale, a more valuable disenchantment, a tie and a vendor sale. For a tradeable item with no recent equipment price, check that the recommendation disappears even if materials have prices.
+- [ ] With one missing or old material price, check that its price cell is blank, the other recent prices remain visible and the total disappears. On a cold cache, move quickly between items and use a comparison tooltip. Check long material names, icons, chances and price alignment in French and English, and compare the vendor and Auction House block with V0.2.0.
+- [ ] Toggle each disenchanting setting alone and the global recommendation setting with a tooltip open. Check defaults, an upgrade with V0.2.0 preferences, a character switch and `/reload`. No additional scan should be needed.
 
 ## Collecting a diagnostic report
 

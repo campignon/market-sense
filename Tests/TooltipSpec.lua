@@ -113,15 +113,14 @@ end)
 local function channel(tip, L, expected)
     local recommendations = 0
     for _, line in ipairs(tip.lines) do
-        if line == L.auction or line == L.merchant then recommendations = recommendations + 1 end
+        if line == L.auction or line == L.merchant or line == L.disenchant then recommendations = recommendations + 1 end
     end
     eq(recommendations, expected and 1 or 0)
     if expected then
         eq(tip.lines[#tip.lines], L[expected])
         local rgb = tip.colors[L[expected]]
-        eq(rgb[1], expected == "auction" and 0 or 1)
-        eq(rgb[2], expected == "auction" and 1 or 0.82)
-        eq(rgb[3], 0)
+        local colors = {auction={0,1,0}, merchant={1,0.82,0}, disenchant={0.64,0.21,0.93}}
+        for i = 1, 3 do eq(rgb[i], colors[expected][i]) end
     end
 end
 
@@ -241,7 +240,7 @@ test("native options update a visible tooltip and restore defaults", function()
     local check, money, percent, hours, defaults
     for _, frame in ipairs(e.frames) do
         if frame.parent == panel then
-            if frame.template == "UICheckButtonTemplate" then check = frame
+            if frame.template == "UICheckButtonTemplate" then check = check or frame
             elseif frame.template == "LargeMoneyInputFrameTemplate" then money = frame
             elseif frame.template == "UIPanelButtonTemplate" then defaults = frame
             elseif not percent then percent = frame else hours = frame end
@@ -287,6 +286,7 @@ test("opening saved preferences preserves valid choices and repairs only invalid
     local reload = fixture(nil, saved)
     local prefs = reload.ns.Storage.db.preferences
     eq(prefs.enabled, false) eq(prefs.minGain, 0)
+    eq(prefs.showDisenchant, true) eq(prefs.recommendDisenchant, true)
     eq(prefs.minPercent, 210.5) eq(prefs.maxAgeHours, 0.5)
     channel(reload:tooltip(42, "item:42"), reload.ns.L, nil)
     prefs.minPercent, prefs.maxAgeHours = 0/0, -1
@@ -294,4 +294,166 @@ test("opening saved preferences preserves valid choices and repairs only invalid
     eq(saved.preferences.minPercent, 20) eq(saved.preferences.maxAgeHours, 24)
     eq(saved.preferences.enabled, false) eq(saved.preferences.minGain, 0)
     eq(saved.markets["EU/Normal/Alliance"], old)
+end)
+
+local function enchantingFixture(locale)
+    local e = withPrices(locale, {
+        {id=10940, qty=1, buyout=1000, link="item:10940"},
+        {id=10938, qty=1, buyout=3000, link="item:10938"},
+    })
+    e.items[6266] = {class=4, quality=2, level=50, sparseLevel=13, bind=1, vendor=100}
+    e.items[10938] = {name="Essence", icon=1234}
+    e.items[10940] = {name="Dust", icon=4567}
+    return e
+end
+
+test("disenchanting uses the native base level, separate spell eligibility and the hovered quantity", function()
+    local e = enchantingFixture("frFR")
+    local L = e.ns.L
+    local t = e:tooltip(6266, "item:6266")
+    assert(t:contains("Chance · Matériau Prix HV min. par unité"))
+    assert(t:contains("80 %  |T4567:0|t 1–2 × Dust [1000 copper]"))
+    assert(t:contains("20 %  |T1234:0|t 1–2 × Essence [3000 copper]"))
+    assert(t:contains("Valeur moyenne nette à l'HV [1995 copper]"))
+    channel(t, L, "merchant")
+    e.enchanter = true
+    t:RebuildFromTooltipInfo()
+    channel(t, L, "disenchant")
+    e.bagID, e.stackCount = 6266, 2
+    t.info = {getterName="GetBagItem", getterArgs={0,1}}
+    t:RebuildFromTooltipInfo()
+    assert(t:contains("Valeur moyenne nette à l'HV (2 objets) [3990 copper]"))
+    assert(t:contains("Dust [1000 copper]") and t:contains("Essence [3000 copper]"))
+    local band = e.ns.DisenchantRules[42][1]
+    band[3] = 10
+    for _, rank in ipairs({false, 9, 10}) do
+        e.enchantingRank = rank
+        t:RebuildFromTooltipInfo()
+        channel(t, L, rank == 10 and "disenchant" or "merchant")
+    end
+    local prices = e.ns.Storage.get(e.ns.Scanner.market)
+    prices.items["10940"].at = prices.scannedAt - 86401
+    t:RebuildFromTooltipInfo()
+    channel(t, L, "merchant")
+    assert(t:contains(L.disenchanting) and not t:contains(L.netValue))
+    assert(t:contains("80 %  |T4567:0|t 1–2 × Dust") and not t:contains("Dust ["))
+    assert(t:contains("20 %  |T1234:0|t 1–2 × Essence [3000 copper]"))
+    eq(e.calls, 1)
+end)
+
+test("tradeable equipment needs its own recent variant price even with valuable materials", function()
+    local e = enchantingFixture()
+    e.enchanter, e.items[6266].bind = true, 2
+    local t, L = e:tooltip(6266, "item:6266"), e.ns.L
+    assert(t:contains("Chance · Material Min. AH buyout per item"))
+    assert(t:contains("Average net Auction House value [1995 copper]"))
+    channel(t, L, nil)
+    local market = e.ns.Storage.get(e.ns.Scanner.market)
+    market.items["6266/i=50"] = {min=1000, median=5000, max=9000, listings=1, quantity=1}
+    t:RebuildFromTooltipInfo()
+    channel(t, L, "disenchant")
+    market.items["6266/i=50"].min = 2100 -- exactly the same net as the materials
+    t:RebuildFromTooltipInfo()
+    channel(t, L, "auction")
+    market.items["6266/i=50"].at = market.scannedAt - 86401
+    t:RebuildFromTooltipInfo()
+    channel(t, L, nil)
+    market.items["6266/i=50"].at = nil
+    market.items["10938"] = nil
+    MarketSenseDB.markets["EU/Normal/Neutral"] = {scannedAt=market.scannedAt, items={["10938"]={min=99999}}}
+    t:RebuildFromTooltipInfo()
+    assert(t:contains("20%  |T1234:0|t 1–2 × Essence") and not t:contains("Essence ["))
+    assert(t:contains("Dust [1000 copper]") and not t:contains(L.netValue))
+    channel(t, L, "auction")
+end)
+
+test("unit price and net value round only for display, including a sub-copper advantage", function()
+    local e = enchantingFixture()
+    e.enchanter, e.items[6266].bind = true, 2
+    e.items[10938].name = "Greater Magic Essence"
+    local market = e.ns.Storage.get(e.ns.Scanner.market)
+    market.items["6266/i=50"] = {min=2100, median=7000, max=9000, listings=1, quantity=1}
+    local dust = market.items["10940"]
+    dust.min, dust.median, dust.max = 1000.25, 5000, 6000
+    local t = e:tooltip(6266, "item:6266")
+    assert(t:contains("Dust [1000 copper]") and t:contains("Greater Magic Essence [3000 copper]"))
+    assert(t:contains("Average net Auction House value [1995 copper]"))
+    -- Direct sale yields 1995 copper. Disenchanting yields 1995.285 before display rounding.
+    channel(t, e.ns.L, "disenchant")
+    eq(e.calls, 1) eq(e.browses, 0)
+end)
+
+test("several cold material details arrive out of order without stale or duplicate lines", function()
+    local e = enchantingFixture()
+    e.items[10938].cold, e.items[10940].cold = true, true
+    local t = e:tooltip(6266, "item:6266")
+    local reused = e:tooltip(6266, "item:6266")
+    reused.data = {id=42, hyperlink="item:42", lines={}}
+    reused:RebuildFromTooltipInfo()
+    reused.RebuildFromTooltipInfo = function() error("redrew old materials on a different item") end
+    eq(e.loads[10938], 2) eq(e.loads[10940], 2)
+    e.items[10938].cold = false
+    e:event("ITEM_DATA_LOAD_RESULT", 10938, true)
+    assert(not t:contains("Disenchanting") and not t:contains("Essence"))
+    eq(e.loads[10940], 2)
+    e.items[10940].cold = false
+    e:event("ITEM_DATA_LOAD_RESULT", 10940, true)
+    assert(t:contains("Disenchanting") and t:contains("80%  |T4567:0|t 1–2 × Dust [1000 copper]"))
+    assert(t:contains("20%  |T1234:0|t 1–2 × Essence [3000 copper]"))
+    local n = #t.lines
+    e:event("ITEM_DATA_LOAD_RESULT", 10940, true)
+    e.post(t, t.data)
+    eq(#t.lines, n)
+    local excluded = e.items[6266]
+    e.items[11290] = excluded
+    assert(not e:tooltip(11290, "item:11290"):contains("Disenchanting"))
+end)
+
+test("a partly cached equipment record waits for the correct base level", function()
+    local e = enchantingFixture()
+    e.items[6266].sparseLevel = nil
+    local t = e:tooltip(6266, "item:6266")
+    assert(not t:contains("Disenchanting"))
+    eq(e.loads[6266], 1)
+    e.items[6266].sparseLevel = 13
+    e:event("ITEM_DATA_LOAD_RESULT", 6266, true)
+    assert(t:contains("80%  |T4567:0|t 1–2 × Dust [1000 copper]"))
+    eq(e.loads[6266], 1)
+end)
+
+test("disenchant options work independently, update open tooltips and persist across reload", function()
+    local e = enchantingFixture()
+    e.enchanter = true
+    local t, L = e:tooltip(6266, "item:6266"), e.ns.L
+    local panel, buttons = e.category.panel, {}
+    panel:OnRefresh()
+    for _, frame in ipairs(e.frames) do
+        if frame.parent == panel and frame.template == "UICheckButtonTemplate" then
+            buttons[#buttons + 1] = frame
+        end
+    end
+    local function toggle(i)
+        buttons[i]:SetChecked(not buttons[i]:GetChecked())
+        buttons[i].scripts.OnClick(buttons[i])
+    end
+    toggle(2)
+    assert(not t:contains(L.disenchanting))
+    channel(t, L, "disenchant")
+    toggle(3)
+    channel(t, L, "merchant")
+    toggle(2)
+    assert(t:contains(L.disenchanting))
+    channel(t, L, "merchant")
+    toggle(1)
+    channel(t, L, nil)
+    assert(t:contains(L.netValue))
+    local saved = MarketSenseDB
+    local reload = fixture(nil, saved)
+    eq(saved.preferences.recommendDisenchant, false)
+    eq(saved.preferences.showDisenchant, true)
+    eq(saved.preferences.enabled, false)
+    reload.category.panel:OnDefault()
+    eq(saved.preferences.showDisenchant, true)
+    eq(saved.preferences.recommendDisenchant, true)
+    eq(saved.preferences.enabled, true)
 end)
