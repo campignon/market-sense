@@ -204,6 +204,8 @@ test("deferred lots share tickets, accept reordered and duplicate item events, p
     local s=current(e)
     eq(s.listings,4) eq(s.items["7/i=20/b=12752"].median,40)
     eq(s.items["7/i=20/b=12751"].median,70) eq(s.items["8/i=13"].median,12)
+    eq(s.allVariants[7].min,40) eq(s.allVariants[7].listings,2)
+    eq(s.allVariants[8].min,12) eq(s.allVariants[8].listings,1)
     eq(job.pendingRows,0) eq(job.loads,2)
 end)
 
@@ -261,6 +263,50 @@ test("empty fresh response replace earlier data",function()
     finish(e)
     eq(current(e).itemCount,0) eq(e.ns.Scanner.result,"success")
     assert(current(e)~=old)
+end)
+
+test("equipment totals are replaced per market and a failed item keeps its whole prior observation", function()
+    local e = fixture()
+    e.items[77] = {class=2, level=30, bind=2, vendor=10}
+    local a, b = "item:77::::::1", "item:77::::::2"
+    e.rows = {row(77, 201, 2, a), row(77, 700, 1, b), row(77, 0, 1, b)}
+    e:begin() finish(e)
+    local first = current(e)
+    eq(first.allVariants[77].min, 100.5) eq(first.allVariants[77].listings, 2)
+
+    again(e)
+    e.rows = {row(77, 2, 1, b), row(77, 7, 0, a), row(88, 100)}
+    finish(e)
+    local retained = current(e)
+    eq(e.ns.Scanner.result, "readIssues")
+    eq(retained.listings, 1)
+    eq(retained.allVariants[77].min, 100.5) eq(retained.allVariants[77].listings, 2)
+    eq(retained.allVariants[77].at, first.scannedAt)
+    eq(retained.items["77/i=30/7=1"].at, first.scannedAt)
+    eq(first.allVariants[77].at, nil)
+    local tip = e:tooltip(77, b)
+    assert(tip:contains("Last scan: 15 min ago") and not tip:contains("just now"))
+
+    again(e)
+    e.rows = {row(77, 701, 1, b)}
+    finish(e)
+    local fresh = current(e)
+    eq(fresh.allVariants[77].min, 701) eq(fresh.allVariants[77].listings, 1)
+    eq(fresh.allVariants[77].at, nil) eq(fresh.items["77/i=30/7=1"], nil)
+    assert(not e:tooltip(77, b):contains("all variants"))
+    assert(e:tooltip(77, a):contains("1 listing across all variants"))
+
+    e.npc = "Horde"
+    again(e)
+    e.rows = {row(77, 11, 1, a)}
+    finish(e)
+    eq(current(e).allVariants[77].min, 11)
+    eq(e.ns.Storage.get("EU/Normal/Alliance").allVariants[77].min, 701)
+    again(e)
+    e.rows = {row(88, 90)}
+    finish(e)
+    eq(current(e).allVariants[77], nil)
+    eq(e.browses, 0)
 end)
 
 test("region, ruleset, neutral house and schema migration isolate observations",function()
@@ -352,6 +398,7 @@ test("contested responses are audited once and detect variant swaps outside the 
         else
             eq(e.ns.Scanner.result,"success")
             eq(job.auditRows,n) eq(current(e).items["77/i=30/b=12751"].listings,n)
+            eq(current(e).allVariants[77].listings,n)
         end
     end
 end)
@@ -415,6 +462,7 @@ test("many variants on the same ID, one incomplete sheet and a bounded number of
     end
     e:drain()
     eq(current(e).items["7/i=64/b=4000"].median,4000)
+    eq(current(e).allVariants[7].min,1) eq(current(e).allVariants[7].listings,4000)
     eq(current(e).listings,4040) eq(current(e).itemCount,41) eq(job.loads,40)
 end)
 

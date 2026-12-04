@@ -39,7 +39,8 @@ WoW persists `MarketSenseDB` across the account and `MarketSenseLastHouse` per c
 | `markets[marketKey]`, `pendingAt`, `pendingMarket`, `lastResponseAt` | Market snapshots, outstanding dispatch time and house, and last fresh response time. Diagnostics can also save a bounded report. |
 | Market snapshot | Receipt time, duration, fresh item and listing counts, variant aggregates, confirmed commodities and per-ID read errors. |
 | Variant aggregate | Minimum, median, maximum, priced units and listing count. An optional `at` preserves an earlier observation's time. |
-| `preferences` | Account-wide recommendation toggle, minimum extra gain in copper, minimum relative gain in percent, maximum age in hours, and independent booleans for disenchanting information and recommendations. Missing or invalid preferences receive the corresponding defaults. |
+| `allVariants[itemID]` in a market | Optional equipment index keyed by numeric base ID. Each row stores the unit `min` and `listings` across variants. An optional `at` records a retained observation. |
+| `preferences` | Account-wide recommendation toggle, gain thresholds, maximum price age, `exactVariant` (default false) and independent booleans for disenchanting information and recommendations. Missing or invalid preferences receive the corresponding defaults. |
 
 ## Markets, prices and tooltips
 
@@ -49,11 +50,15 @@ Auction and tooltip links share a decoder. The key preserves the item ID, effect
 
 Unit price is the lot buyout in copper divided by quantity. For each variant, the reader accumulates units at each distinct unit price, retaining extreme prices and fractional copper. A min-heap visits prices in ascending order until cumulative quantity reaches ranks `floor((N+1)/2)` and `floor(N/2)+1` for N units. Their arithmetic mean is the quantity-weighted median. For A lots and P distinct prices, the worst-case pricing cost is O(A + P log P). Displayed unit prices use `floor(copper + 0.5)`. The saved distribution retains fractional copper.
 
+The reader builds the equipment index while publishing the exact variants of weapons and armor. Each accepted group from that scan contributes its minimum unit price and listing count once. Confirmed commodities use their ordinary item row. If an ID fails the existing checks, the reader can carry forward its previous aggregate with its original timestamp. Cleanly absent IDs have no entry in the new market. V0.3.0 snapshots remain readable under schema 2. Their first equipment index comes from the next usable scan in that market.
+
 ## Sell recommendations
 
 `Pricing/Recommendation.lua` takes the hovered copy's auction eligibility, effective unit vendor price, quantity, observed prices, age, Auction House and account preferences. The module runs in plain Lua. Bag and equipment slots supply native auction eligibility, binding and stack count. Loot, quest and mail tooltips use the quantity of the matching slot. A known vendor refusal has zero proceeds. An unavailable vendor price leaves the decision open.
 
-For a tradeable copy, the engine requires a fresh minimum for its exact variant before recommending any action. The configured age limit is inclusive and applies to each price individually. Each calculation uses the hovered quantity, or one item if unknown. Direct sale uses the following calculation.
+`C_AuctionHouse.IsSellItemValid(location, false)` reports whether the copy can be posted immediately. A refusal on an otherwise tradeable weapon or piece of armor triggers a bag or equipment durability check. For a worn copy, the tooltip checks binding, account restrictions, slot locks, bag quest and loot flags, and native tooltip indicators for conjured or time-limited items. Charge lines must match the full-charge lines in the native tooltip for the item ID. Unreadable sale details on a confirmed worn copy leave the recommendation empty. The posting API returns only a boolean, so the addon can check only restrictions the client exposes. These checks use local item information. [Forever Auction House API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua) · [Container API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ContainerDocumentation.lua)
+
+For tradeable equipment, the tooltip looks up the exact row and the base-ID row directly. It supplies the engine with the selected minimum and that observation's age. A missing or expired selected price leaves the recommendation empty. Other items use their ordinary price in both modes. Material valuation continues to read each material's own row. The configured age limit is inclusive and applies to each price individually. Each calculation uses the hovered quantity, or one item if unknown. Direct sale uses the following calculation.
 
 1. Multiply the observed unit price by quantity and round the estimated total price to the nearest copper, with half a copper rounded up.
 2. Deduct the auction cut, rounded down to whole copper on the sale total. Recorded Forever sales show a 5% cut at Alliance and Horde Auction Houses and 15% at the neutral Auction House. The deposit is returned on sale. [Forever sale measurements](https://wowfah.com/guides/wow-forever-auction-house-cut-and-deposit)
@@ -67,14 +72,16 @@ The native Settings canvas uses Blizzard's gold, silver and copper input. Updati
 
 ## Offline benchmark
 
-The deterministic fixture supplies a replication response for 2,048 item IDs, including 256 equipment IDs with four variants each, and 37 lot prices. The table shows one warm and one cold run per size on Windows with Wireshark's Lua 5.4 and `os.clock()`. Cold runs delay data for 32 equipment IDs. Elapsed time and sampled heap usage depend on the host and garbage collection. The benchmark excludes network latency and game rendering.
+The deterministic fixture supplies a replication response for 2,048 item IDs, including 256 equipment IDs with four variants each, and 37 lot prices. The table shows one warm and one cold run per size on Windows with Lua 5.1.5 and `os.clock()`. Cold runs delay data for 32 equipment IDs. Elapsed time and sampled heap usage depend on the host and garbage collection. The benchmark excludes network latency and game rendering.
 
 | Listings | Warm (s) | Cold (s) | Deferred rows, cold | Load requests, cold |
 |---:|---:|---:|---:|---:|
-| 50,000 | 0.241 | 0.296 | 781 | 32 |
-| 100,000 | 0.444 | 0.596 | 1,563 | 32 |
-| 300,000 | 1.235 | 1.468 | 4,688 | 32 |
-| 500,000 | 2.428 | 2.289 | 7,813 | 32 |
+| 50,000 | 0.212 | 0.209 | 781 | 32 |
+| 100,000 | 0.452 | 0.445 | 1,563 | 32 |
+| 300,000 | 1.148 | 1.128 | 4,688 | 32 |
+| 500,000 | 1.861 | 1.884 | 7,813 | 32 |
+
+On the same 500,000-listing fixture, v0.3.0 took 1.956 s warm and 2.220 s cold. With the equipment index, the sampled Lua heap increase was 5.34 MiB warm and 5.85 MiB cold, compared with 5.29 and 5.81 MiB in v0.3.0. Both versions made 62,500 warm and 70,313 cold link reads. These single runs include timing variation.
 
 Run `lua Tests/Benchmark.lua` with `MARKETSENSE_BENCH_COLD=1` for the cold-cache workload. The output includes phase times, throughput, sampled heap and native call counts.
 

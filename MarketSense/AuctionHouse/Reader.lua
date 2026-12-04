@@ -150,15 +150,25 @@ local function verifyOverlap(job, volumes, groups, issues, identify, checkpoint)
     end
 end
 
-local function publish(job, groups, issues, commodity, checkpoint)
+local function publish(job, groups, issues, commodity, classes, checkpoint)
     ns.Scanner.phase(job, "calculating")
-    local snapshot = {items={}, issues=issues, commodities={}, scannedAt=job.receivedAt,
+    local snapshot = {items={}, allVariants={}, issues=issues, commodities={}, scannedAt=job.receivedAt,
         itemCount=0, listings=0}
     for id, variants in pairs(groups) do
         if not issues[id] then
+            local class = classes[id]
+            local all
+            if commodity[id] ~= true and (class == Enum.ItemClass.Weapon or class == Enum.ItemClass.Armor) then
+                all = {min=math.huge, listings=0}
+                snapshot.allVariants[id] = all
+            end
             for key, group in pairs(variants) do
                 local row = ns.Statistics.finish(group, function() checkpoint(true) end)
                 snapshot.items[key] = row
+                if all then
+                    all.min = math.min(all.min, row.min)
+                    all.listings = all.listings + row.listings
+                end
                 snapshot.listings = snapshot.listings + row.listings
                 checkpoint()
             end
@@ -178,6 +188,15 @@ local function publish(job, groups, issues, commodity, checkpoint)
     if job.readIssues then
         if snapshot.listings == 0 then return end
         local prior = ns.Storage.get(job.market)
+        if prior and prior.allVariants then
+            for id in pairs(issues) do
+                local all = prior.allVariants[id]
+                if all then
+                    snapshot.allVariants[id] = {min=all.min, listings=all.listings, at=all.at or prior.scannedAt}
+                end
+                checkpoint()
+            end
+        end
         for key, row in pairs(prior and prior.items or {}) do
             local id = tonumber(key:match("^%d+"))
             if issues[id] then
@@ -298,6 +317,6 @@ function Reader.run(job)
     if job.contested and job.eventAfterOverlap then
         verifyOverlap(job, volumes, groups, issues, identify, checkpoint)
     end
-    links, classes = nil, nil
-    publish(job, groups, issues, commodity, checkpoint)
+    links = nil
+    publish(job, groups, issues, commodity, classes, checkpoint)
 end

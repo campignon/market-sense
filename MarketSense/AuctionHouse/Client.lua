@@ -56,7 +56,8 @@ function Client.itemKey(link)
         level = C_Item.GetDetailedItemLevelInfo(link)
         if not ns.integer(level) or level == 0 then return nil end
     end
-    return ns.Identity.fromLink(link, level)
+    local key, linkedID = ns.Identity.fromLink(link, level)
+    return key, linkedID, level ~= nil
 end
 
 -- GetReplicateItemInfo is zero-based. None of the presentation fields or

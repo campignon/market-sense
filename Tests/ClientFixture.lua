@@ -44,8 +44,16 @@ return function(locale, saved)
     SlashCmdList = {}
     Enum = { GameRule = { RPRuleset = 1, PvPRuleset = 2, HardcoreRuleset = 3 },
         ItemClass = { Weapon = 2, Armor = 4 }, ItemBind = { None = 0, OnAcquire = 1, OnEquip = 2, OnUse = 3, Quest = 4 },
-        TooltipDataLineType = { SellPrice = 11, ItemBinding = 20 }, TooltipDataType = { Item = 0 } }
+        TooltipDataLineType = { SellPrice = 11, ItemBinding = 20, TradeTimeRemaining = 36 },
+        TooltipDataItemBinding = { Soulbound = 3, BindOnEquip = 7, BindOnUse = 8, AccountUntilEquipped = 9 },
+        TooltipDataType = { Item = 0 } }
     ITEM_SOULBOUND = "Soulbound"
+    ITEM_CONJURED = locale == "frFR" and "Objet invoqué" or "Conjured Item"
+    ITEM_BIND_QUEST = locale == "frFR" and "Objet de quête" or "Quest Item"
+    ITEM_DURATION_SEC = locale == "frFR" and "Durée : %d sec" or "Duration: %d sec"
+    ITEM_WRAPPED_BY = locale == "frFR" and "|cff00ff00<Cadeau de %s>|r" or "|cff00ff00<Gift from %s>|r"
+    ITEM_SPELL_CHARGES = locale == "frFR" and "%d |4charge:charges;" or "%d |4Charge:Charges;"
+    ITEM_SPELL_CHARGES_NONE = locale == "frFR" and "Pas de charges" or "No charges"
     SETTINGS_DEFAULTS = "Defaults"
     GetLocale = function() return locale or "enUS" end
     GetCurrentRegionName = function() return env.region end
@@ -84,6 +92,8 @@ return function(locale, saved)
         IsSellItemValid = function(_, displayError)
             assert(displayError == false)
             return not env.cannotAuction and not env.bagBound
+                and not (env.accountBound or env.locked or env.questItem or env.hasLoot)
+                and (env.durability == nil or env.durability == env.maxDurability)
         end,
         SendBrowseQuery = function() env.browses = env.browses + 1 end,
     }
@@ -113,19 +123,29 @@ return function(locale, saved)
         end,
         RequestLoadItemDataByID = function(id) env.loads[id] = (env.loads[id] or 0) + 1 end,
         GetItemLinkByGUID = function() return env.guidLink end,
+        GetItemGUID = function() return env.slotGUID end,
         DoesItemExist = function() return true end,
         GetItemID = function() return env.bagID or 42 end,
         IsBound = function() return env.bagBound or false end,
+        IsBoundToAccountUntilEquip = function() return env.accountBound or false end,
+        IsLocked = function() return env.locked or false end,
         GetStackCount = function() return env.stackCount or 1 end,
     }
     C_TooltipInfo = { GetItemByID = function(id)
         local item = lookup(id)
+        if item.baseLines then return {lines=item.baseLines} end
         return { lines = item.refused and {} or { { type = 11, price = item.vendor } } }
     end }
     C_CurrencyInfo = { GetCoinTextureString = function(value) return ("[%d copper]"):format(value) end }
-    C_Container = { GetContainerItemInfo = function()
-        return { hasNoValue = env.noValue or false, itemID = env.bagID or 42, stackCount = env.stackCount or 1, isBound = env.bagBound or false }
-    end }
+    GetInventoryItemDurability = function() return env.durability, env.maxDurability end
+    C_Container = {
+        GetContainerItemInfo = function()
+            return { hasNoValue = env.noValue or false, itemID = env.bagID or 42, stackCount = env.stackCount or 1,
+                isBound = env.bagBound or false, hasLoot = env.hasLoot or false }
+        end,
+        GetContainerItemDurability = function() return env.durability, env.maxDurability end,
+        GetContainerItemQuestInfo = function() return {isQuestItem=env.questItem or false} end,
+    }
     ItemLocation = {CreateFromBagAndSlot = function() return {} end, CreateFromEquipmentSlot = function() return {} end}
     TooltipDataProcessor = {
         AddTooltipPreCall = function(_, fn) env.pre = fn end,

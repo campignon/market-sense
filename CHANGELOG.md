@@ -6,6 +6,19 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- Equipment tooltips show **Minimum (all variants)** and the total number of buyout listings when the scan found other versions of the item. These figures are also available when your exact version had no listings.
+
+### Changed
+
+- Equipment tooltips show both minimum prices together, followed by the exact variant’s median and maximum. Listing counts and scan ages are grouped below the prices. Spacing separates auction prices, disenchanting materials, their net value and the final recommendation.
+- Recommendations now use the lowest buyout across all versions of a piece of equipment by default. Enable **Base sell recommendations on the item's exact variant** to use your version's minimum. After upgrading from v0.3.0, scan each Auction House once to collect its all-variant prices. Existing prices and preferences carry over.
+
+### Fixed
+
+- Tradeable weapons and armor can receive an Auction House recommendation while damaged or broken. Repair costs are excluded from the comparison.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

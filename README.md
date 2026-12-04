@@ -6,21 +6,25 @@ MarketSense helps you decide whether to sell or disenchant an item in World of W
 
 Open the Auction House, click **Scan the Auction House** and keep the window open until the scan finishes. If another addon has already requested a scan during this visit, MarketSense can wait for those results or use them if they have already arrived. When a countdown appears, it tells you when you can try a new scan. Blizzard may still limit requests from addons.
 
-Item tooltips show the minimum, median and maximum buyout **per item**, how many units and listings the scan found, and how old the prices are. Each unit counts toward the median, so a listing of ten items has the same weight as ten listings of one item. Different versions of a piece of equipment can have different prices. MarketSense saves prices separately for the Alliance, Horde and neutral Auction Houses in each region and ruleset.
+Item tooltips show the minimum, median and maximum buyout **per item**, how many units and listings the scan found, and how old the prices are. Each unit counts toward the median, so a listing of ten items has the same weight as ten listings of one item. MarketSense saves prices separately for the Alliance, Horde and neutral Auction Houses in each region and ruleset.
+
+For equipment, these figures describe the exact version you are hovering over. When the scan also found other versions of the same item, **Minimum (all variants)** shows the lowest buyout across them and the total number of listings. For example, a staff with your suffix may start at 80 silver 45 copper while another version of that staff is listed at 50 silver 50 copper. If the scan found only other versions, the tooltip shows their combined minimum and listing count.
 
 You can see vendor sell prices before your first scan. Saved Auction House prices are available after you leave the Auction House and when you log back in.
 
-If MarketSense cannot read an item during a scan, it keeps any previously saved prices for that item with their original date. If the scan finds no buyout listing for a particular version of an item, there is no new price to show.
+If MarketSense cannot read an item during a scan, it keeps any previously saved prices for that item with their original date.
 
 ## Sell recommendations
 
 For the quantity shown in the tooltip, MarketSense compares what a vendor pays with what you could earn by auctioning the item or its materials after the Auction House cut. The difference is your total net gain. If the quantity is unknown, MarketSense uses one item.
 
-- **Sell on the Auction House** appears in green when selling the item at its minimum buyout is the most profitable qualifying action. Selling directly takes priority in a tie.
+- **Sell on the Auction House** appears in green when selling the item at the selected minimum buyout is the most profitable qualifying action. Selling directly takes priority in a tie.
 - **Disenchant** appears in purple when your character can disenchant the item and the expected proceeds from selling its materials offer the highest qualifying gain. This can include soulbound equipment.
 - **Sell to a vendor** appears in gold when the vendor buys the item and no eligible alternative meets your thresholds.
 
 For a tradeable item, a recommendation needs recent buyout prices and a known vendor value. If that value is zero, only a positive gain and the minimum amount are required. The prices come from listings seen during the scan. A recommendation does not guarantee a sale.
+
+Tradeable equipment can receive an Auction House recommendation even at zero durability. You may need to repair it before posting. MarketSense excludes repair costs from the comparison.
 
 ## Disenchanting
 
@@ -38,10 +42,13 @@ Open **Options → AddOns → MarketSense**. These settings apply to all charact
 | Minimum gain | 1 silver |
 | Minimum gain (%) | 20% |
 | Maximum price age (hours) | 24 |
+| Base sell recommendations on the item's exact variant | Off |
 | Show disenchanting information | On |
 | Include disenchanting in recommendations | On |
 
 Set the minimum amount in gold, silver and copper. The minimum percentage is relative to the total vendor sell price and can exceed 100%. Both thresholds must be met. Set either to zero to disable it. The age limit applies to recommendations and to the estimated value of materials. Older Auction House prices and their age stay visible.
+
+By default, recommendations use the lowest buyout across all variants of the equipment. Enable the exact variant setting to use only the price of your version. Tradeable equipment needs a recent price for the selected reference to receive a recommendation. Changing this setting only affects the comparison. The tooltip shows the same prices, and disenchanting materials keep their own unit prices.
 
 You can hide the material list while keeping disenchant recommendations, or keep the list and turn those recommendations off. The main recommendation setting controls all three suggestions. Changes apply immediately. Click **Defaults** to restore the account settings.
 
@@ -54,6 +61,8 @@ MarketSense targets **WoW Forever 1.60.1, build 71139, interface 16001**. The ad
 1. Close WoW Forever. Copy the `MarketSense` folder from the release ZIP or the repository into `World of Warcraft/_forever_/Interface/AddOns/`.
 2. Check that the file `AddOns/MarketSense/MarketSense.toc` is in place.
 3. Start the game and enable **MarketSense** in the AddOns list. When updating, replace the addon folder and keep your saved prices and settings in `SavedVariables`.
+
+After updating from v0.3.0, scan each Auction House you use to collect its first all-variant prices. Your saved exact prices and preferences are available immediately. Until that scan, you can use the exact variant setting for recommendations based on recent saved equipment prices.
 
 ## Development and tests
 
