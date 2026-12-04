@@ -16,7 +16,8 @@ function Recommendation.minimum(row, age, maxAgeHours)
 end
 
 -- vendor is the unit proceeds for this copy. Zero is known, nil is unknown.
-function Recommendation.choose(options, tradeable, vendor, quantity, row, age, house, canDisenchant, disenchantNet)
+-- repair is optional. Its cost, when known, is the total quote in copper.
+function Recommendation.choose(options, tradeable, vendor, quantity, row, age, house, canDisenchant, disenchantNet, repair)
     if not options or not options.enabled or type(tradeable) ~= "boolean" or not ns.integer(vendor) then return end
     if quantity == nil then quantity = 1 end
     if not ns.integer(quantity) or quantity == 0 then return end
@@ -28,7 +29,7 @@ function Recommendation.choose(options, tradeable, vendor, quantity, row, age, h
         return gain > 0 and gain >= options.minGain
             and (vendorTotal == 0 or gain * 100 / vendorTotal >= options.minPercent)
     end
-    local auctionNet
+    local auctionNet, unknownRepair
     if tradeable then
         local minimum = Recommendation.minimum(row, age, options.maxAgeHours)
         local cut = cuts[house]
@@ -36,10 +37,21 @@ function Recommendation.choose(options, tradeable, vendor, quantity, row, age, h
         local gross = ns.Statistics.roundCopper(minimum * 1.0 * quantity)
         if not ns.integer(gross) then return end
         auctionNet = gross - math.floor(gross * cut / 100)
+        if repair then
+            if ns.integer(repair.cost) then
+                auctionNet = auctionNet - repair.cost
+            else
+                -- Before repair, this is only an upper bound on the direct sale.
+                unknownRepair = true
+            end
+        end
     end
     if options.recommendDisenchant and canDisenchant == true and cuts[house] and ns.finite(disenchantNet)
         and disenchantNet <= 9007199254740991 and (not auctionNet or disenchantNet > auctionNet)
         and profitable(disenchantNet) then return "disenchant" end
-    if auctionNet and profitable(auctionNet) then return "auction" end
+    if auctionNet and profitable(auctionNet) then
+        if unknownRepair then return end
+        return "auction"
+    end
     if vendor > 0 then return "merchant" end
 end

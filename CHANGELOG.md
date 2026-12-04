@@ -9,6 +9,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 ### Added
 
 - Equipment tooltips show **Minimum (all variants)** and the total number of buyout listings when the scan found other versions of the item. These figures are also available when your exact version had no listings.
+- Damaged, tradeable equipment shows its repair cost when WoW provides a positive quote. Direct auction recommendations deduct that cost before checking the minimum net gain.
 
 ### Changed
 
@@ -17,7 +18,7 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ### Fixed
 
-- Tradeable weapons and armor can receive an Auction House recommendation while damaged or broken. Repair costs are excluded from the comparison.
+- Tradeable weapons and armor can receive an Auction House recommendation while damaged or broken. The recommendation updates after repair.
 
 ## [0.3.0] - 2026-12-01
 

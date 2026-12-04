@@ -24,7 +24,7 @@ For the quantity shown in the tooltip, MarketSense compares what a vendor pays w
 
 For a tradeable item, a recommendation needs recent buyout prices and a known vendor value. If that value is zero, only a positive gain and the minimum amount are required. The prices come from listings seen during the scan. A recommendation does not guarantee a sale.
 
-Tradeable equipment can receive an Auction House recommendation even at zero durability. You may need to repair it before posting. MarketSense excludes repair costs from the comparison.
+Damaged equipment can still be worth auctioning, even at zero durability. For a tradeable item in your bags or on your character, **Repair cost** shows the amount WoW quotes for that item. MarketSense deducts it once from the direct auction proceeds before checking your gain thresholds. Selling to a vendor or disenchanting the item requires no repair. If WoW has no quote, a recommendation appears only when the repair bill cannot change the choice. Generic item links show the comparison without wear.
 
 ## Disenchanting
 
@@ -39,8 +39,8 @@ Open **Options → AddOns → MarketSense**. These settings apply to all charact
 | Setting | Default |
 |---|---|
 | Show sell recommendations | On |
-| Minimum gain | 1 silver |
-| Minimum gain (%) | 20% |
+| Minimum net gain | 1 silver |
+| Minimum net gain (%) | 20% |
 | Maximum price age (hours) | 24 |
 | Base sell recommendations on the item's exact variant | Off |
 | Show disenchanting information | On |

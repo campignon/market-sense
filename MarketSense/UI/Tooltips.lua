@@ -106,23 +106,24 @@ local function saleDetails(lines)
     return true, charges
 end
 
--- IsSellItemValid also rejects worn gear. Inspect other restrictions on this copy
--- before treating repair as a prerequisite to posting it.
-local function auctionAfterRepair(location, bagItem, source, slot, data)
+local function isWorn(bagItem, source, slot)
     local current, maximum
     if bagItem then
         current, maximum = C_Container.GetContainerItemDurability(source, slot)
     elseif GetInventoryItemDurability then
         current, maximum = GetInventoryItemDurability(slot)
+    else
+        return
     end
     if not accessible(current, maximum) then return end
     if current == nil and maximum == nil then return false end -- No durability on this item.
     if not ns.integer(current) or not ns.integer(maximum) or current > maximum then return end
-    if current == maximum then return false end
-    if data.guid then
-        local guid = C_Item.GetItemGUID(location)
-        if not accessible(guid) or guid ~= data.guid then return end
-    end
+    return current < maximum
+end
+
+-- IsSellItemValid also rejects worn gear. Inspect other restrictions on this copy
+-- before treating repair as a prerequisite to posting it.
+local function auctionAfterRepair(location, bagItem, source, slot, data)
     local bound = C_Item.IsBound(location)
     local accountBound, locked = C_Item.IsBoundToAccountUntilEquip(location), C_Item.IsLocked(location)
     if not accessible(bound, accountBound, locked) or bound == nil or accountBound == nil or locked == nil then return end
@@ -165,16 +166,33 @@ local function instanceFacts(info, id, data, checkWear)
         return {}
     end
     if not accessible(bound, count) then return end
-    local auctionable, unknownAuction
+    local copy = {noValue=noValue, bound=bound, count=count}
     if C_AuctionHouse and C_AuctionHouse.IsSellItemValid then
-        auctionable = C_AuctionHouse.IsSellItemValid(location, false)
+        local auctionable = C_AuctionHouse.IsSellItemValid(location, false)
         if not accessible(auctionable) or type(auctionable) ~= "boolean" then return end
-        if not auctionable and checkWear and bound == false then
-            auctionable = auctionAfterRepair(location, bagItem, source, slot, data)
-            unknownAuction = auctionable == nil
+        copy.auctionable = auctionable
+    end
+    if not checkWear or bound ~= false then return copy end
+    local worn = isWorn(bagItem, source, slot)
+    if worn == false then return copy end
+    if data.guid then
+        local guid = C_Item.GetItemGUID(location)
+        if not accessible(guid) or guid ~= data.guid then
+            copy.unknownAuction = true
+            return copy
         end
     end
-    return {noValue=noValue, bound=bound, count=count, auctionable=auctionable, unknownAuction=unknownAuction}
+    if copy.auctionable ~= true then
+        copy.auctionable = worn and auctionAfterRepair(location, bagItem, source, slot, data)
+        copy.unknownAuction = copy.auctionable == nil
+        if not copy.auctionable then return copy end
+    end
+    -- An empty quote leaves repair cost unknown. A generic item has no repair quote.
+    copy.repair = {}
+    if worn and accessible(data.repairCost) and ns.integer(data.repairCost) then
+        copy.repair.cost = data.repairCost
+    end
+    return copy
 end
 
 local function vendorPrice(id, nominal, native, copy)
@@ -382,7 +400,7 @@ local function render(tip, data)
     local kinds = Enum.ItemBind
     local tradeableType = bind == kinds.None or bind == kinds.OnEquip or bind == kinds.OnUse
     local preferences = ns.Storage.db and ns.Storage.db.preferences or ns.Storage.defaults
-    local checkWear = preferences.enabled and tradeableType and linesKnown and not bound and accessible(class)
+    local checkWear = tradeableType and linesKnown and not bound and accessible(class)
         and (class == Enum.ItemClass.Weapon or class == Enum.ItemClass.Armor)
     local copy = instanceFacts(info, id, data, checkWear)
     local unitVendor, nativeStack
@@ -395,6 +413,9 @@ local function render(tip, data)
     local row, age
     if tradeableType then
         row, age = marketPrices(tip, id, link, data, bound or (copy and copy.bound), market, house, preferences.exactVariant)
+        if copy and copy.repair and copy.repair.cost and copy.repair.cost > 0 then
+            priceLine(tip, L.repairCost, copy.repair.cost)
+        end
     end
     local count = copy and (copy.count or (nativeStack and native / unitVendor))
     local capable, net = disenchantInfo(tip, data, link, class, quality, preferences, market, house, count)
@@ -403,7 +424,7 @@ local function render(tip, data)
     local boundType = bind ~= nil and (bind == kinds.OnAcquire or bind == kinds.Quest or bind == kinds.ToWoWAccount
         or bind == kinds.ToBnetAccount or bind == kinds.ToBnetAccountUntilEquipped)
     if not tradeableType and not boundType and not (bound or copy.bound or copy.auctionable == false) then return end
-    local result = ns.Recommendation.choose(preferences, tradeable, unitVendor, count, row, age, house, capable, net)
+    local result = ns.Recommendation.choose(preferences, tradeable, unitVendor, count, row, age, house, capable, net, copy.repair)
     if not result then return end
     tip:AddLine(" ")
     if result == "auction" then tip:AddLine(L.auction, 0, 1, 0)
