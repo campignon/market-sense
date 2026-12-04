@@ -24,7 +24,7 @@ For the quantity shown in the tooltip, MarketSense compares what a vendor pays w
 
 For a tradeable item, a recommendation needs recent buyout prices and a known vendor value. If that value is zero, only a positive gain and the minimum amount are required. The prices come from listings seen during the scan. A recommendation does not guarantee a sale.
 
-Damaged equipment can still be worth auctioning, even at zero durability. For a tradeable item in your bags or on your character, **Repair cost** shows the amount WoW quotes for that item. MarketSense deducts it once from the direct auction proceeds before checking your gain thresholds. Selling to a vendor or disenchanting the item requires no repair. If WoW has no quote, a recommendation appears only when the repair bill cannot change the choice. Generic item links show the comparison without wear.
+Damaged equipment can still be worth auctioning, even at zero durability. For a tradeable item in your bags or on your character, **Repair cost** shows WoW's current quote when the amount is positive. Reputation discounts can change the price at the vendor you visit. MarketSense deducts the quote once from direct auction proceeds after the auction cut and before checking your gain thresholds. Selling to a vendor or disenchanting the item requires no repair. If WoW has no quote, a recommendation appears only when the repair bill cannot change the choice. Generic item links show the comparison without wear.
 
 ## Disenchanting
 
@@ -54,7 +54,7 @@ You can hide the material list while keeping disenchant recommendations, or keep
 
 ## Compatibility
 
-MarketSense targets **WoW Forever 1.60.1, build 71139, interface 16001**. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.3.0](docs/releases/v0.3.0.md)
+MarketSense targets **WoW Forever 1.60.1, build 71139, interface 16001**. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.4.0](docs/releases/v0.4.0.md)
 
 ## Installation
 

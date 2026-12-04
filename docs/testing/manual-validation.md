@@ -2,6 +2,8 @@
 
 Use this checklist to verify in game what the offline tests simulate. Record the game build, client language, Auction House and other auction addons for each session.
 
+In-game testing for v0.4.0 confirmed both equipment minimums and switching the price used for recommendations. The repair scenarios below include checking quotes away from a merchant and comparing prices at different vendors.
+
 ## Setup and first use
 
 - [ ] Run `/dump GetBuildInfo()`, enable Lua errors with `/console scriptErrors 1`, then `/reload`. Enable diagnostics with `/marketsense debug` before opening the Auction House.
