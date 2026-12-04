@@ -2,10 +2,10 @@ local _, ns = ...
 local Storage = {}
 ns.Storage = Storage
 Storage.defaults = {enabled=true, minGain=100, minPercent=20, maxAgeHours=24,
-    showDisenchant=true, recommendDisenchant=true}
+    exactVariant=false, showDisenchant=true, recommendDisenchant=true}
 
 function Storage.validPreference(key, value)
-    if key == "enabled" or key == "showDisenchant" or key == "recommendDisenchant" then
+    if type(Storage.defaults[key]) == "boolean" then
         return type(value) == "boolean"
     end
     if key == "minGain" then return ns.integer(value) end
@@ -20,12 +20,24 @@ local function validPrices(row)
         and row.quantity >= row.listings and row.listings > 0
 end
 
+local function validObservationTime(at, scannedAt)
+    return at == nil or (ns.integer(at) and at > 0 and at <= scannedAt)
+end
+
 local function validSnapshot(snapshot, checkpoint)
     if type(snapshot) ~= "table" or type(snapshot.items) ~= "table"
         or not ns.integer(snapshot.scannedAt) or snapshot.scannedAt < 1 or snapshot.scannedAt > 32503680000
         or not ns.finite(snapshot.duration) or snapshot.duration < 0
         or not ns.integer(snapshot.itemCount) or not ns.integer(snapshot.listings) then
         return false
+    end
+    if snapshot.allVariants ~= nil and type(snapshot.allVariants) ~= "table" then return false end
+    for id, row in pairs(snapshot.allVariants or {}) do
+        if not ns.integer(id) or id == 0 or type(row) ~= "table"
+            or not ns.finite(row.min) or row.min <= 0 or row.min > 9007199254740991
+            or not ns.integer(row.listings) or row.listings < 1
+            or not validObservationTime(row.at, snapshot.scannedAt) then return false end
+        if checkpoint then checkpoint() end
     end
     for _, field in ipairs({"issues", "commodities"}) do
         if snapshot[field] ~= nil and type(snapshot[field]) ~= "table" then return false end
@@ -40,9 +52,8 @@ local function validSnapshot(snapshot, checkpoint)
         if type(key) ~= "string" or not validPrices(row) then return false end
         local id = key:match("^(%d+)$") or key:match("^(%d+)/")
         if not id or id == "0" then return false end
-        if row.at ~= nil then
-            if not ns.integer(row.at) or row.at <= 0 or row.at > snapshot.scannedAt then return false end
-        else
+        if not validObservationTime(row.at, snapshot.scannedAt) then return false end
+        if row.at == nil then
             if not seen[id] then seen[id], count = true, count + 1 end
             listings = listings + row.listings
         end

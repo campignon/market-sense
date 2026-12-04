@@ -112,3 +112,43 @@ test("three channels use the same thresholds, direct sale wins equal net proceed
     prefs.enabled = false
     eq(compare(nil,3000,false,true,1000), nil)
 end)
+
+test("the native repair quote is deducted once after commission and before both gain thresholds", function()
+    local prefs = {enabled=true, recommendDisenchant=true, maxAgeHours=24, minGain=0, minPercent=0}
+    local function sale(cost, vendor, minimum, quantity, house, materials)
+        return choose(prefs, true, vendor or 4516, quantity or 1, {min=minimum or 4997}, 0, house or "Horde",
+            true, materials or 3344, {cost=cost})
+    end
+    for _, sample in ipairs({{0,"auction"}, {100,"auction"}, {232,"merchant"}, {300,"merchant"}}) do
+        eq(sale(sample[1]), sample[2])
+    end
+    prefs.minGain = 100
+    eq(sale(132), "auction") eq(sale(133), "merchant")
+    prefs.minPercent = 20
+    -- Selling two items for 631 copper each nets 1,199 before the total repair bill.
+    eq(sale(119, 450, 631, 2, "Horde", 0), "auction") -- exactly 20% after repair
+    eq(sale(120, 450, 631, 2, "Horde", 0), "merchant")
+    prefs.minGain, prefs.minPercent = 0, 0
+    eq(sale(10, 0, 1.5, 10, "Neutral", 3), "auction") -- 15 - 2 - 10 ties 3
+    eq(sale(11, 0, 1.5, 10, "Neutral", 3), "disenchant")
+    eq(sale(11, 0, 1.5, 10, "Alliance", 3), "auction")
+    eq(sale(5000, 4516, 4997, 1, "Horde", 4600), "disenchant")
+end)
+
+test("a missing repair quote permits only decisions independent of its amount", function()
+    local prefs = {enabled=true, recommendDisenchant=true, maxAgeHours=24, minGain=100, minPercent=0}
+    local function decision(vendor, materials, cost, tradeable)
+        return choose(prefs, tradeable ~= false, vendor, 1, {min=4997}, 0, "Horde", true, materials, {cost=cost})
+    end
+    eq(decision(4516, 3344), nil)
+    eq(decision(4516, 4700), nil)
+    eq(decision(4516, 4748), nil) -- a free repair could still give direct sale the tie
+    eq(decision(4516, 4748.1), "disenchant")
+    eq(decision(4649, 3344), "merchant") -- at most 99 copper gain before repairing
+    eq(decision(4648, 3344), nil)
+    eq(decision(4516, 4700, nil, false), "disenchant")
+    eq(decision(4516, 3344, 5000, false), "merchant")
+    for _, invalid in ipairs({-1, "100", 0.5, math.huge, 0/0}) do
+        eq(decision(4516, 3344, invalid), nil)
+    end
+end)

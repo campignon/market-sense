@@ -88,6 +88,9 @@ for _, size in ipairs({50000, 100000, 300000, 500000}) do
     local elapsed = os.clock()-started
     local snapshot = e.ns.Storage.get(e.ns.Scanner.market)
     assert(e.ns.Scanner.result == "success" and snapshot.listings == size, e.ns.Scanner.result)
+    local equipment = snapshot.allVariants[1000]
+    assert(equipment.listings == math.ceil(size / 2048))
+    assert(equipment.min == math.min(pool[1].buyout, pool[2049].buyout, pool[4097].buyout, pool[6145].buyout))
     local details = {}
     for phase, t in pairs(phases) do details[#details+1] = ("%s=%.3f"):format(phase,t) end
     table.sort(details)

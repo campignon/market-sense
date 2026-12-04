@@ -53,9 +53,6 @@ function Options.install(preferences)
     help:SetPoint("TOPRIGHT", -16, -244)
     help:SetJustifyH("LEFT")
 
-    local heading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    heading:SetText(L.disenchanting)
-    heading:SetPoint("TOPLEFT", help, "BOTTOMLEFT", 0, -18)
     local function checkbox(key, anchor)
         local button = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
         button:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -4)
@@ -65,12 +62,23 @@ function Options.install(preferences)
         button:SetScript("OnClick", function(self) change(key, self:GetChecked()) end)
         return button
     end
+    local exact = checkbox("exactVariant", help)
+    local description = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    description:SetPoint("TOPLEFT", exact, "BOTTOMLEFT", 4, -2)
+    description:SetWidth(470)
+    description:SetJustifyH("LEFT")
+    description:SetText(L.exactVariantHelp)
+
+    local heading = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    heading:SetText(L.disenchanting)
+    heading:SetPoint("TOPLEFT", description, "BOTTOMLEFT", -4, -18)
     local show = checkbox("showDisenchant", heading)
     local recommend = checkbox("recommendDisenchant", show)
 
     function panel:OnRefresh()
         refreshing = true
         enabled:SetChecked(preferences.enabled)
+        exact:SetChecked(preferences.exactVariant)
         show:SetChecked(preferences.showDisenchant)
         recommend:SetChecked(preferences.recommendDisenchant)
         money:SetAmount(preferences.minGain)

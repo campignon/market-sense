@@ -343,6 +343,7 @@ end)
 
 test("tradeable equipment needs its own recent variant price even with valuable materials", function()
     local e = enchantingFixture()
+    MarketSenseDB.preferences.exactVariant = true
     e.enchanter, e.items[6266].bind = true, 2
     local t, L = e:tooltip(6266, "item:6266"), e.ns.L
     assert(t:contains("Chance · Material Min. AH buyout per item"))
@@ -369,6 +370,7 @@ end)
 
 test("unit price and net value round only for display, including a sub-copper advantage", function()
     local e = enchantingFixture()
+    MarketSenseDB.preferences.exactVariant = true
     e.enchanter, e.items[6266].bind = true, 2
     e.items[10938].name = "Greater Magic Essence"
     local market = e.ns.Storage.get(e.ns.Scanner.market)
@@ -436,12 +438,12 @@ test("disenchant options work independently, update open tooltips and persist ac
         buttons[i]:SetChecked(not buttons[i]:GetChecked())
         buttons[i].scripts.OnClick(buttons[i])
     end
-    toggle(2)
+    toggle(3)
     assert(not t:contains(L.disenchanting))
     channel(t, L, "disenchant")
-    toggle(3)
+    toggle(4)
     channel(t, L, "merchant")
-    toggle(2)
+    toggle(3)
     assert(t:contains(L.disenchanting))
     channel(t, L, "merchant")
     toggle(1)
@@ -456,4 +458,393 @@ test("disenchant options work independently, update open tooltips and persist ac
     eq(saved.preferences.showDisenchant, true)
     eq(saved.preferences.recommendDisenchant, true)
     eq(saved.preferences.enabled, true)
+end)
+
+local function equipmentMarket()
+    local e = fixture("frFR")
+    e.items[6266] = {class=2, level=20, sparseLevel=20, quality=3, bind=2, vendor=1000}
+    e.items[10978] = {name="Éclat", icon=101, commodity=true, class=7, bind=0, vendor=50}
+    -- One shard per disenchantment. Its fractional unit buyout yields 6,000 copper after the cut.
+    e.rows = {{id=10978, qty=19, buyout=120000}}
+    for suffix, offers in ipairs({{2, 8045}, {20, 5050}, {30, 7000}}) do
+        for i = 1, offers[1] do
+            e.rows[#e.rows+1] = {id=6266, link="item:6266::::::"..suffix, qty=1, buyout=offers[2]}
+        end
+    end
+    e.enchanter = true
+    e:begin() e:reply() e:drain()
+    return e, e.ns.Storage.get(e.ns.Scanner.market)
+end
+
+test("the 52 listing reference market switches the best action without changing tooltip prices", function()
+    local e, market = equipmentMarket()
+    local L, prefs = e.ns.L, MarketSenseDB.preferences
+    local tip = e:tooltip(6266, "item:6266::::::1")
+    local function prices()
+        assert(tip:contains("Minimum (variante) [8045 copper]\nMinimum (toutes variantes) [5050 copper]\nMédian"))
+        assert(tip:contains("2 annonces pour cette variante · 52 au total"))
+        assert(tip:contains("Éclat [6316 copper]") and tip:contains(L.netValue.." [6000 copper]"))
+    end
+    prices()
+    channel(tip, L, "disenchant")
+    eq(market.allVariants[6266].listings, 52)
+    eq(market.allVariants[10978], nil)
+
+    local buttons = {}
+    for _, f in ipairs(e.frames) do
+        if f.template == "UICheckButtonTemplate" then buttons[#buttons+1] = f end
+    end
+    local panel, exact = e.category.panel, buttons[2]
+    panel:OnRefresh()
+    eq(exact:GetChecked(), false)
+    exact:SetChecked(true)
+    exact.scripts.OnClick(exact)
+    prices()
+    channel(tip, L, "auction")
+
+    -- The highest qualifying absolute gain reveals the unmodified direct-sale proceeds.
+    e.enchanter = false
+    for _, example in ipairs({{false, 4798}, {true, 7643}}) do
+        prefs.exactVariant = example[1]
+        prefs.minGain = example[2] - 1000
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "auction")
+        prefs.minGain = prefs.minGain + 1
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "merchant")
+    end
+    eq(e.calls, 1) eq(e.browses, 0)
+    local saved = MarketSenseDB
+    local reload = fixture("frFR", saved)
+    eq(saved.preferences.exactVariant, true)
+    eq(reload.ns.Storage.get(reload.ns.Scanner.market), market)
+    reload.category.panel:OnDefault()
+    eq(saved.preferences.exactVariant, false)
+end)
+
+test("missing and stale variants use only the selected reference and show each observation's age", function()
+    local e, market = equipmentMarket()
+    local L, prefs = e.ns.L, MarketSenseDB.preferences
+    local absent = e:tooltip(6266, "item:6266::::::4")
+    assert(absent:contains("Minimum (toutes variantes) [5050 copper]"))
+    assert(not absent:contains("Médian") and not absent:contains("Maximum") and not absent:contains("Minimum ["))
+    channel(absent, L, "disenchant")
+    local shard = e:tooltip(10978, "item:10978")
+    channel(shard, L, "auction")
+    assert(not shard:contains(L.minimumAll))
+    prefs.exactVariant = true
+    absent:RebuildFromTooltipInfo()
+    channel(absent, L, nil)
+    shard:RebuildFromTooltipInfo()
+    channel(shard, L, "auction")
+
+    local row = market.items["6266/i=20/7=1"]
+    row.at = market.scannedAt - 86401
+    local tip = e:tooltip(6266, "item:6266::::::1")
+    assert(tip:contains("2 annonces\nDernier scan (variante) : il y a 1 j"))
+    assert(tip:contains("52 annonces toutes variantes confondues\nDernier scan (toutes variantes) : à l'instant"))
+    channel(tip, L, nil)
+    prefs.exactVariant = false
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "disenchant")
+    market.allVariants[6266].at, row.at = row.at, nil
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, nil)
+    prefs.exactVariant = true
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "auction")
+end)
+
+test("v0.3.0 saved prices and preferences survive without reconstructing equipment totals", function()
+    local e, market = equipmentMarket()
+    local saved = MarketSenseDB
+    market.allVariants = nil
+    saved.preferences.exactVariant, saved.preferences.minPercent = nil, 35
+    local reload = fixture("frFR", saved)
+    reload.items = e.items
+    eq(saved.preferences.exactVariant, false) eq(saved.preferences.minPercent, 35)
+    eq(reload.ns.Storage.get(reload.ns.Scanner.market), market)
+    local tip = reload:tooltip(6266, "item:6266::::::1")
+    assert(tip:contains("Minimum [8045 copper]") and not tip:contains(reload.ns.L.minimumAll))
+    channel(tip, reload.ns.L, nil)
+    saved.preferences.exactVariant = true
+    tip:RebuildFromTooltipInfo()
+    channel(tip, reload.ns.L, "auction")
+    eq(reload.calls, 0)
+end)
+
+test("different equipment levels with equal minima still show the combined listing count", function()
+    local e = fixture()
+    e.items[77] = {class=4, vendor=10, bind=2, level=30}
+    local a, b = "item:77", "item:77::::::::::::1:123"
+    local levelInfo = C_Item.GetDetailedItemLevelInfo
+    C_Item.GetDetailedItemLevelInfo = function(link)
+        if link == b then return 35, false, 30 end
+        return levelInfo(link)
+    end
+    e.rows = {{id=77, qty=2, buyout=101, link=a}, {id=77, qty=4, buyout=202, link=b}}
+    e:begin() e:reply() e:drain()
+    local market = e.ns.Storage.get(e.ns.Scanner.market)
+    eq(market.items["77/i=30"].min, 50.5)
+    eq(market.items["77/i=35/b=123"].min, 50.5)
+    eq(market.allVariants[77].min, 50.5)
+    local tip = e:tooltip(77, b)
+    assert(tip:contains("4 units · 1 listing for this variant · 2 total"))
+    assert(tip:contains("Minimum (variant) [51 copper]\nMinimum (all variants) [51 copper]\nMedian"))
+    assert(not tip:contains("Median (all variants)"))
+end)
+
+local function harness(locale)
+    local e = fixture(locale)
+    local id, link = 15010, "item:15010::::::::::::1:101"
+    e.npc, e.faction, e.bagID, e.enchanter = "Horde", "Horde", id, true
+    e.items[id] = {class=4, quality=2, level=11, sparseLevel=11, bind=2, vendor=137}
+    e.items[10940] = {class=7, commodity=true, name="Dust", icon=100, bind=0, vendor=0}
+    e.items[10938] = {class=7, commodity=true, icon=101, bind=0, vendor=0,
+        name=locale == "frFR" and "Essence de magie supérieure" or "Greater Magic Essence"}
+    e.rows = {{id=id, link=link, qty=1, buyout=1699}, {id=10940, qty=1, buyout=132}, {id=10938, qty=1, buyout=163}}
+    for i = 1, 24 do
+        e.rows[#e.rows + 1] = {id=id, link="item:15010::::::::::::1:102", qty=1, buyout=795}
+    end
+    e:begin() e:reply() e:drain()
+    e:event("AUCTION_HOUSE_CLOSED")
+    local tip = e:tooltip(id, link, {{type=20, bonding=Enum.TooltipDataItemBinding.BindOnEquip}, {type=11, price=137}})
+    tip.info = {getterName="GetBagItem", getterArgs={0,1}}
+    e.durability, e.maxDurability = 55, 55
+    return e, tip
+end
+
+test("the tradeable Primal Harness keeps the same economic choice at 55, 42 and zero durability", function()
+    local e, tip = harness("frFR")
+    tip.data.repairCost = 25
+    local L, prefs = e.ns.L, MarketSenseDB.preferences
+    eq(prefs.minGain, 100) eq(prefs.minPercent, 20)
+    for _, exact in ipairs({false, true}) do
+        prefs.exactVariant = exact
+        for _, wear in ipairs({55, 42, 0}) do
+            e.durability = wear
+            tip:RebuildFromTooltipInfo()
+            channel(tip, L, "auction")
+            assert(tip:contains(L.minimumVariant.." [1699 copper]\n"..L.minimumAll.." [795 copper]"))
+            assert(tip:contains("1 annonce pour cette variante · 25 au total"))
+            assert(tip:contains(L.netValue.." [197 copper]"))
+        end
+        e.bagBound = true
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "merchant")
+        e.bagBound = false
+    end
+    -- At 950 copper net, disenchanting beats the all-variant price but loses to the exact price.
+    local market = e.ns.Storage.get(e.ns.Scanner.market)
+    market.items["10940"].min, market.items["10938"].min = 800, 400 / 3
+    for _, wear in ipairs({55, 42, 0}) do
+        e.durability = wear
+        prefs.exactVariant = false
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "disenchant")
+        prefs.exactVariant = true
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "auction")
+    end
+    eq(e.calls, 1) eq(e.browses, 0)
+end)
+
+test("wear cannot override another restriction on the hovered copy", function()
+    for _, locale in ipairs({"enUS", "frFR"}) do
+        local e, tip = harness(locale)
+        local L = e.ns.L
+        e.durability = 42
+        tip.data.repairCost = 25
+        for _, flag in ipairs({"bagBound", "accountBound", "questItem", "hasLoot", "locked"}) do
+            e[flag] = true
+            for _, wear in ipairs({55, 42, 0}) do
+                e.durability = wear
+                tip:RebuildFromTooltipInfo()
+                channel(tip, L, "merchant")
+            end
+            e[flag] = nil
+        end
+        local lines = tip.data.lines
+        for _, extra in ipairs({{type=20,leftText=ITEM_SOULBOUND}, {type=20,bonding=Enum.TooltipDataItemBinding.AccountUntilEquipped},
+            {type=36}, {type=0,leftText=ITEM_BIND_QUEST}, {type=0,leftText=ITEM_CONJURED},
+            {type=0,leftText=ITEM_WRAPPED_BY:format("Player")}, {type=0,leftText=ITEM_DURATION_SEC:format(45)}}) do
+            lines[3] = extra
+            tip:RebuildFromTooltipInfo()
+            channel(tip, L, "merchant")
+        end
+        local full = locale == "frFR" and "3 charges" or "3 Charges"
+        e.items[e.bagID].baseLines = {{type=0,leftText=full}}
+        local single = locale == "frFR" and "1 charge" or "1 Charge"
+        for _, partial in ipairs({single, "|cffff0000"..single.."|r", ITEM_SPELL_CHARGES_NONE, false}) do
+            lines[3] = partial and {type=0,leftText=partial} or nil
+            tip:RebuildFromTooltipInfo()
+            channel(tip, L, "merchant")
+        end
+        lines[3] = {type=0,leftText="|cffffffff"..full.."|r"}
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "auction")
+        e.items[e.bagID].baseLines = {}
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, nil)
+        assert(tip:contains(L.minimumAll) and tip:contains(L.netValue))
+        e.items[e.bagID].baseLines = {lines[3]}
+        tip.data.guid, e.slotGUID = "original", "replacement"
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, nil)
+        e.slotGUID = "original"
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "auction")
+        e.cannotAuction = true
+        for _, wear in ipairs({55, -1, 56}) do
+            e.durability = wear
+            tip:RebuildFromTooltipInfo()
+            channel(tip, L, wear == 55 and "merchant" or nil)
+        end
+        tip.info = {getterName="GetInventoryItem", getterArgs={"player",5}}
+        e.cannotAuction = false
+        e.durability = 0
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "auction")
+        e.bagBound = true
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "merchant")
+    end
+end)
+
+test("localized tooltips separate only visible sections and keep long material names beside unit prices", function()
+    for _, locale in ipairs({"enUS", "frFR"}) do
+        local e, tip = harness(locale)
+        local L = e.ns.L
+        local market = e.ns.Storage.get(e.ns.Scanner.market)
+        local name = e.items[10938].name
+        for _, showAll in ipairs({true, false}) do
+            market.allVariants[15010].listings = showAll and 25 or 1
+            market.allVariants[15010].min = showAll and 795 or 1699
+            for _, showMaterials in ipairs({true, false}) do
+                MarketSenseDB.preferences.showDisenchant = showMaterials
+                tip:RebuildFromTooltipInfo()
+                local view = table.concat(tip.lines, "\n")
+                local header = L.houseHeader:format(L.Horde)
+                assert(view:find(" \n"..header.."\n", 1, true))
+                local minima = (showAll and L.minimumVariant or L.minimum).." [1699 copper]\n"
+                if showAll then minima = minima..L.minimumAll.." [795 copper]\n" end
+                assert(tip:contains(minima..L.median.." [1699 copper]\n"..L.maximum.." [1699 copper]"))
+                eq(tip:contains(L.minimumAll), showAll)
+                eq(tip:contains(" \n"..L.disenchanting.."\n"..L.chanceMaterial.." "..L.minUnitBuyout), showMaterials)
+                eq(tip:contains("|T101:0|t 1–2 × "..name.." [163 copper]\n \n"..L.netValue.." [197 copper]"), showMaterials)
+                assert(tip:contains("\n \n"..L.auction))
+                assert(not tip:contains(" \n \n"))
+                channel(tip, L, "auction")
+                local listings = e.ns.count(1, "oneListing", "manyListings")
+                local labels = {showAll and L.variantListings:format(listings, "25") or listings, L.lastScan:format(L.justNow)}
+                for _, label in ipairs(labels) do
+                    local c = tip.colors[label]
+                    assert(c and c[1] == c[2] and c[2] == c[3] and c[1] >= 0.7 and c[1] < 0.9)
+                end
+            end
+        end
+        MarketSenseDB.preferences.enabled = false
+        tip:RebuildFromTooltipInfo()
+        assert(tip.lines[#tip.lines] ~= " ")
+        channel(tip, L, nil)
+    end
+end)
+
+test("bag repair costs use the native quote in both languages and both pricing modes", function()
+    for _, locale in ipairs({"frFR", "enUS"}) do
+        local e, tip = harness(locale)
+        local L, prefs = e.ns.L, MarketSenseDB.preferences
+        local market = e.ns.Storage.get(e.ns.Scanner.market)
+        market.items["10940"].min = 400
+        local label = locale == "frFR" and "Coût de réparation" or "Repair cost"
+        eq(L.repairCost, label)
+        eq(L.minGain, locale == "frFR" and "Gain net minimum" or "Minimum net gain")
+        eq(L.minPercent, L.minGain.." (%)")
+
+        e.durability, tip.data.repairCost = 0, 300
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "disenchant") -- 756 - 300 falls below the materials
+        assert(tip:contains(label.." [300 copper]\n \n"..L.disenchanting))
+        assert(tip:contains(L.minimumAll.." [795 copper]") and tip:contains(L.netValue.." [502 copper]"))
+        tip.data.repairCost = 225
+        e:event("MERCHANT_SHOW")
+        channel(tip, L, "auction")
+        assert(tip:contains(label.." [225 copper]"))
+        tip.data.repairCost = 300
+        e:event("MERCHANT_CLOSED")
+        channel(tip, L, "disenchant")
+        prefs.exactVariant = true
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "auction") -- 1,615 - 300 still beats the materials
+
+        e.durability, tip.data.repairCost = 42, nil
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, nil)
+        assert(not tip:contains(label) and tip:contains(L.netValue.." [502 copper]"))
+        local protected = {}
+        local previousAccess = canaccessallvalues
+        canaccessallvalues = function(value, ...) return value ~= protected end
+        tip.data.repairCost = protected
+        tip:RebuildFromTooltipInfo()
+        canaccessallvalues = previousAccess
+        channel(tip, L, nil)
+        assert(not tip:contains(label))
+        tip.data.repairCost = 0
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, "auction")
+        assert(not tip:contains(label))
+
+        prefs.exactVariant, prefs.enabled = false, false
+        tip.data.repairCost = 300
+        tip:RebuildFromTooltipInfo()
+        channel(tip, L, nil)
+        assert(tip:contains(label.." [300 copper]"))
+        prefs.enabled = true
+        e.durability = 55
+        e:event("UPDATE_INVENTORY_DURABILITY") -- still hovering; ignore even a stale positive quote
+        channel(tip, L, "auction")
+        assert(not tip:contains(label))
+        assert(tip:contains(L.netValue.." [502 copper]"))
+        eq(e.calls, 1) eq(e.browses, 0)
+    end
+end)
+
+test("only worn, tradeable copies use a repair quote", function()
+    local e, tip = harness("enUS")
+    local L = e.ns.L
+    tip.data.repairCost = 1000
+    e.durability = 42
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "merchant")
+    assert(tip:contains("Repair cost [1000 copper]"))
+    -- Some contexts may already accept the item. Durability still determines its repair cost.
+    C_AuctionHouse.IsSellItemValid = function() return true end
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "merchant")
+    assert(tip:contains("Repair cost [1000 copper]"))
+    e.bagBound = true
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "merchant")
+    assert(not tip:contains(L.repairCost))
+    e.bagBound = false
+    C_AuctionHouse.IsSellItemValid = function() return false end
+    e.questItem = true
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "merchant")
+    assert(not tip:contains(L.repairCost))
+    e.questItem = false
+    tip.info = {getterName="GetInventoryItem", getterArgs={"player",5}}
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "merchant")
+    assert(tip:contains("Repair cost [1000 copper]"))
+    tip.info = {getterName="GetHyperlink", getterArgs={tip.data.hyperlink}}
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "auction")
+    assert(not tip:contains(L.repairCost))
+    tip.info = {getterName="GetBagItem", getterArgs={0,1}}
+    e.durability, e.maxDurability = nil, nil
+    C_AuctionHouse.IsSellItemValid = function() return true end
+    tip:RebuildFromTooltipInfo()
+    channel(tip, L, "auction")
+    assert(not tip:contains(L.repairCost))
 end)

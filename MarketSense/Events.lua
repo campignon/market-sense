@@ -13,6 +13,10 @@ local function update(_, elapsed)
 end
 
 frame:SetScript("OnEvent", function(self, event, arg, success)
+    if event == "UPDATE_INVENTORY_DURABILITY" or event == "MERCHANT_SHOW" or event == "MERCHANT_CLOSED" then
+        ns.Tooltips.refresh()
+        return
+    end
     if ns.Diagnostics.enabled then ns.Diagnostics.event(scanner.job, event) end
     if event == "ADDON_LOADED" then
         if arg ~= addonName then return end
@@ -48,6 +52,7 @@ frame:SetScript("OnEvent", function(self, event, arg, success)
 end)
 
 for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "AUCTION_HOUSE_SHOW",
-    "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_DISABLED", "REPLICATE_ITEM_LIST_UPDATE", "ITEM_DATA_LOAD_RESULT" }) do
+    "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_DISABLED", "REPLICATE_ITEM_LIST_UPDATE", "ITEM_DATA_LOAD_RESULT",
+    "UPDATE_INVENTORY_DURABILITY", "MERCHANT_SHOW", "MERCHANT_CLOSED" }) do
     frame:RegisterEvent(event)
 end

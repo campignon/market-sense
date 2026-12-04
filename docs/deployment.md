@@ -41,7 +41,7 @@ The maintenance guide covers prerequisites, failed checks and the review require
 Use a clean checkout of the release tag. From the repository root, build the installable ZIP in PowerShell.
 
 ```powershell
-$tag = 'v0.3.0'
+$tag = 'v0.4.0'
 $name = 'MarketSense-' + $tag.Substring(1)
 git -c core.autocrlf=false archive --format=zip "--output=dist/$name.zip" --prefix=MarketSense/ --add-file=LICENSE "${tag}:MarketSense"
 ```

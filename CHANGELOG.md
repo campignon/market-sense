@@ -6,6 +6,23 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
+### Added
+
+- Equipment tooltips show **Minimum (all variants)** and the total number of buyout listings when the scan found other versions of the item. These figures are also available when your exact version had no listings.
+- **Repair cost** shows WoW's current quote for a damaged, tradeable item when a positive amount is available. The price can vary between repair vendors.
+
+### Changed
+
+- Equipment tooltips show both minimum prices together, followed by the exact variant’s median and maximum. Listing counts and scan ages are grouped below the prices. Spacing separates auction prices, disenchanting materials, their net value and the final recommendation.
+- Recommendations now use the lowest buyout across all versions of a piece of equipment by default. Enable **Base sell recommendations on the item's exact variant** to use your version's minimum. After upgrading from v0.3.0, scan each Auction House once to collect its all-variant prices. Existing prices and preferences carry over.
+- **Minimum net gain** and **Minimum net gain (%)** describe the two existing thresholds. For direct auctions, the comparison deducts the Auction House cut and any repair cost before applying them. Vendor proceeds and disenchanting material values are unaffected.
+
+### Fixed
+
+- Tradeable weapons and armor remain eligible for an auction recommendation while damaged or broken. If the repair quote is missing, a recommendation appears only when the cost cannot change the choice. The recommendation updates after repair.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added
