@@ -4,6 +4,10 @@
 
 Copyright (c) 2026 KeludOdebu. Starting with v0.3.0, MarketSense as a whole is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`), without warranty as provided in that license. [Full GPLv3 text in the addon](Data/DisenchantBuddy-LICENSE.txt)
 
+## LibAHTab and LibStub
+
+The addon ships LibAHTab-1-0 minor 5, copyright (c) 2022 plusmouse, under the MIT license. The pinned revision explicitly supports the Camelot client and matches the library in Auctionator 354. Its only dependency is the bundled LibStub minor 2, placed in the public domain by its contributors. Both Lua files retain their upstream contents. [Pinned LibAHTab distribution](https://github.com/TheMouseNest/LibAHTab/tree/2ddbec58c8be37b2cd911bee7512d597e7dfdfe1) · [Bundled MIT license](Libs/LibAHTab/LICENSE) · [LibStub credits and public-domain notice](Libs/LibStub/LibStub.lua)
+
 ## DisenchantBuddy v2.9.0
 
 BreakBB and the DisenchantBuddy contributors provided the material definitions, four yield families and seven explicit exclusions used in `Data/DisenchantData.lua`. Derek contributed the Forever support. The reference revision is `4585da0dfceb14e539199a0f0ae4d19273a271d6`. The project declares GPLv3 and supplies the full license text. [Pinned source](https://github.com/BreakBB/DisenchantBuddy/tree/4585da0dfceb14e539199a0f0ae4d19273a271d6) · [Forever contribution](https://github.com/BreakBB/DisenchantBuddy/commit/2573bd675e76d37871f2dea435b51b9413a8aa1e) · [Upstream license declaration](https://www.curseforge.com/wow/addons/disenchantbuddy) · [Bundled upstream license](Data/DisenchantBuddy-LICENSE.txt)

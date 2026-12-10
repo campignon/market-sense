@@ -4,7 +4,11 @@ MarketSense helps you decide whether to sell or disenchant an item in World of W
 
 ## Scan the Auction House
 
-Open the Auction House, click **Scan the Auction House** and keep the window open until the scan finishes. If another addon has already requested a scan during this visit, MarketSense can wait for those results or use them if they have already arrived. When a countdown appears, it tells you when you can try a new scan. Blizzard may still limit requests from addons.
+Open the Auction House, select **MarketSense** and click **Scan Auction House**. You can switch tabs or search while the scan runs. Keep the Auction House open until MarketSense finishes saving prices. Opening the house or selecting the tab leaves the scanner idle. With the house open, `/marketsense` selects the tab.
+
+The tab shows the current market, the date of its last successful scan and the number of listings that scan read. Older saved scans show their recorded buyout listing count. While waiting for the server, the tab shows a spinner. Reading progress uses the number of listings actually processed.
+
+If another addon requested replication during this visit, a click can join its request or read results already received. A dispatched request starts a local 15-minute guard shared across characters. A confirmed response also starts a 15-minute guard. The countdown shows when MarketSense can send another request. Blizzard controls acceptance. An interruption or failed scan keeps the previous prices and their dates.
 
 Item tooltips show the minimum, median and maximum buyout **per item**, how many units and listings the scan found, and how old the prices are. Each unit counts toward the median, so a listing of ten items has the same weight as ten listings of one item. MarketSense saves prices separately for the Alliance, Horde and neutral Auction Houses in each region and ruleset.
 
@@ -54,7 +58,7 @@ You can hide the material list while keeping disenchant recommendations, or keep
 
 ## Compatibility
 
-MarketSense targets **WoW Forever 1.60.1, build 71139, interface 16001**. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.4.0](docs/releases/v0.4.0.md)
+MarketSense targets **WoW Forever 1.60.1, interface 16001**. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.4.0](docs/releases/v0.4.0.md)
 
 ## Installation
 

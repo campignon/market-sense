@@ -7,6 +7,8 @@
 ## SavedVariables: MarketSenseDB
 ## SavedVariablesPerCharacter: MarketSenseLastHouse
 
+Libs\LibStub\LibStub.lua
+Libs\LibAHTab\LibAHTab.lua
 Core.lua
 Locales\enUS.lua
 Locales\frFR.lua
@@ -20,7 +22,8 @@ Diagnostics.lua
 AuctionHouse\Client.lua
 AuctionHouse\Reader.lua
 AuctionHouse\Scanner.lua
-UI\AuctionHousePanel.lua
+UI\ScanPanel.lua
+UI\AuctionHouseTab.lua
 UI\Tooltips.lua
 UI\Options.lua
 Events.lua

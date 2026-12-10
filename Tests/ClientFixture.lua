@@ -4,7 +4,9 @@ local function widget()
     local f = { scripts = {}, events = {}, shown = true }
     local function noop() end
     for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetClampedToScreen", "SetBackdrop",
-        "SetBackdropColor", "SetWidth", "SetJustifyH", "SetAutoFocus" }) do f[method] = noop end
+        "SetBackdropColor", "SetWidth", "SetJustifyH", "SetAutoFocus", "SetHitRectInsets",
+        "SetStatusBarTexture", "SetStatusBarColor", "SetAllPoints", "SetColorTexture", "SetAtlas",
+        "SetLooping", "SetDegrees", "SetDuration" }) do f[method] = noop end
     function f:SetSize(w, h) self.w, self.h = w, h end
     function f:SetHeight(h) self.h = h end
     function f:GetWidth() return self.w or 1600 end
@@ -13,6 +15,16 @@ local function widget()
     function f:GetRight() return 950 end
     function f:GetBottom() return 200 end
     function f:CreateFontString() return widget() end
+    function f:CreateTexture() return widget() end
+    function f:CreateAnimationGroup() return widget() end
+    function f:CreateAnimation() return widget() end
+    function f:Play() self.playing = true end
+    function f:Stop() self.playing = false end
+    function f:IsPlaying() return self.playing end
+    function f:IsObjectType(kind) return kind == "Frame" end
+    function f:SetTitle(title) self.title = title end
+    function f:SetMinMaxValues(low, high) self.low, self.high = low, high end
+    function f:SetValue(value) self.value = value end
     function f:SetScript(event, callback) self.scripts[event] = callback end
     function f:RegisterEvent(event) self.events[event] = true end
     function f:UnregisterEvent(event) self.events[event] = nil end
@@ -31,8 +43,15 @@ local function widget()
         return (breaks + 1) * 12
     end
     function f:SetEnabled(value) self.enabled = value end
-    function f:Hide() self.shown = false end
-    function f:Show() self.shown = true end
+    function f:IsVisible() return self.shown and (not self.parent or self.parent:IsVisible()) end
+    function f:SetShown(shown)
+        if self.shown == shown then return end
+        self.shown = shown
+        local script = self.scripts[shown and "OnShow" or "OnHide"]
+        if script then script(self) end
+    end
+    function f:Hide() self:SetShown(false) end
+    function f:Show() self:SetShown(true) end
     return f
 end
 
@@ -42,6 +61,8 @@ return function(locale, saved)
         rules = {}, frames = {} }
     MarketSenseDB, MarketSenseLastHouse = saved, nil
     SlashCmdList = {}
+    LibStub, strmatch = nil, string.match
+    WOW_PROJECT_ID, WOW_PROJECT_CAMELOT, WOW_PROJECT_MAINLINE = 42, 42, 1
     Enum = { GameRule = { RPRuleset = 1, PvPRuleset = 2, HardcoreRuleset = 3 },
         ItemClass = { Weapon = 2, Armor = 4 }, ItemBind = { None = 0, OnAcquire = 1, OnEquip = 2, OnUse = 3, Quest = 4 },
         TooltipDataLineType = { SellPrice = 11, ItemBinding = 20, TradeTimeRemaining = 36 },
@@ -75,6 +96,7 @@ return function(locale, saved)
         ReplicateItems = function()
             env.calls = env.calls + 1
             if env.reject then error("rejected") end
+            if env.onRequest then env.onRequest() end
         end,
         GetNumReplicateItems = function() return env.count or #env.buffer end,
         GetReplicateItemInfo = function(index)
@@ -152,6 +174,14 @@ return function(locale, saved)
         AddTooltipPostCall = function(_, fn) env.post = fn end,
     }
     UIParent, AuctionHouseFrame = widget(), widget()
+    AuctionHouseFrame.Tabs = {widget(), widget(), widget()}
+    function AuctionHouseFrame:SetDisplayMode(mode)
+        self.displayMode = mode
+        for i, button in ipairs(self.Tabs) do button.selected = mode[1] == i end
+    end
+    PanelTemplates_TabResize = function() end
+    PanelTemplates_DeselectTab = function(button) button.selected = false end
+    PanelTemplates_SelectTab = function(button) button.selected = true end
     CreateFrame = function(_, _, parent, template)
         local frame = widget()
         frame.parent, frame.template = parent, template
@@ -167,6 +197,16 @@ return function(locale, saved)
         if path then assert(loadfile("MarketSense/" .. path:gsub("\\", "/")))("MarketSense", env.ns) end
     end
     function env:event(name, ...)
+        if AuctionHouseFrame then
+            if name == "AUCTION_HOUSE_SHOW" and not self.houseOpen then
+                AuctionHouseFrame:Show()
+                AuctionHouseFrame:SetDisplayMode({1})
+                self.houseOpen = true
+            elseif name == "AUCTION_HOUSE_CLOSED" then
+                self.houseOpen = false
+                AuctionHouseFrame:Hide()
+            end
+        end
         for _, frame in ipairs(self.frames) do
             if frame.events[name] then frame.scripts.OnEvent(frame, name, ...) end
         end
@@ -180,6 +220,7 @@ return function(locale, saved)
     end
     function env:begin()
         self:event("AUCTION_HOUSE_SHOW")
+        self.ns.AuctionHouseTab.select()
         self.ns.Panel.frame.button.scripts.OnClick()
         assert(self.ns.Scanner.job, "scan did not start")
     end

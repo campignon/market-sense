@@ -6,6 +6,15 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- A **MarketSense** tab in the native Auction House shows market history, scan availability and progress. Use **Scan Auction House** to start a scan or `/marketsense` to select the tab while the house is open.
+
+### Fixed
+
+- Replication requests remain active after two minutes, up to the existing 15-minute replication guard. A notification that precedes readable listings can be recovered by checking the local buffer. An unreadable sample row no longer hides a price change observed at another index.
+- Account-wide dispatch protection survives interruption, character changes and UI reloads. Reports distinguish dispatch, notification, buffer confirmation, reading, item loading, calculation and storage. Failed scans preserve their market's last successful scan history.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added

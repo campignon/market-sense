@@ -70,19 +70,20 @@ end
 
 -- No generation handle exists. Sample only stable, non-display fields. An
 -- unchanged populated buffer cannot establish a fresh response on its own.
-function Client.signature()
+function Client.signature(capture)
     local n = C_AuctionHouse.GetNumReplicateItems()
     if not ns.integer(n) then error("invalidRows", 0) end
     local parts = {tostring(n)}
-    local complete = true
+    local sample = capture and {}
     local points = math.min(n, 5)
     for i = 1, points do
         local index = math.floor((n-1)*(i-1)/math.max(1, points-1))
         local id, qty, price = Client.row(index)
-        if not ns.integer(id) or id == 0 or not ns.integer(qty) or not ns.integer(price) then
-            complete = false
+        local triple = tostring(id) .. "/" .. tostring(qty) .. "/" .. tostring(price)
+        parts[#parts+1] = triple
+        if sample and ns.integer(id) and id > 0 and ns.integer(qty) and qty > 0 and ns.integer(price) then
+            sample[i] = triple
         end
-        parts[#parts+1] = tostring(id) .. "/" .. tostring(qty) .. "/" .. tostring(price)
     end
-    return table.concat(parts, ":"), n, complete
+    return table.concat(parts, ":"), n, sample
 end
