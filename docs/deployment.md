@@ -27,26 +27,31 @@ When checking a newer tag or build, substitute its value. Review the diff. If it
 python scripts/update_disenchant.py --write --tag v2.9.0 --build 1.60.1.71139
 ```
 
-After updating the tables, run both test suites and check the affected items in Forever.
+Run both test suites for every release, even when the data is unchanged. Check affected items in Forever after a data update.
 
 ```sh
 lua Tests/run.lua
-python -B -m unittest discover -s Tests -p test_update_disenchant.py
+python -B -m unittest discover -s Tests -p "test_*.py"
 ```
 
 The maintenance guide covers prerequisites, failed checks and the review required for removed levels or restrictions. [Disenchanting data maintenance](disenchanting-data.md#review-and-regenerate)
 
 ## Package the addon
 
-Use a clean checkout of the release tag. From the repository root, build the installable ZIP in PowerShell.
+Use a clean checkout of the release tag so that the root `LICENSE` matches the tagged addon. From the repository root, build the installable ZIP in PowerShell.
 
 ```powershell
-$tag = 'v0.4.0'
-$name = 'MarketSense-' + $tag.Substring(1)
+$tag = 'v0.5.0'
+$version = (Select-String -Path MarketSense/MarketSense.toc -Pattern '^## Version: (.+)$').Matches.Groups[1].Value
+if ("v$version" -ne $tag -or (git rev-parse HEAD) -ne (git rev-parse "$tag^{commit}")) { throw 'Check the release tag and TOC version.' }
+$name = "MarketSense-$version"
+New-Item -ItemType Directory -Force -Path dist | Out-Null
 git -c core.autocrlf=false archive --format=zip "--output=dist/$name.zip" --prefix=MarketSense/ --add-file=LICENSE "${tag}:MarketSense"
+if ($LASTEXITCODE) { throw 'Packaging failed.' }
+tar -tf "dist/$name.zip"
 ```
 
-Check that the ZIP contains every TOC entry and the three notices under `MarketSense/` (`LICENSE`, `THIRD_PARTY_NOTICES.md` and `Data/DisenchantBuddy-LICENSE.txt`). Upload only the installable ZIP. Keep `dist/disenchant-review/` local.
+Check that the ZIP has a single `MarketSense/` folder containing the matching TOC, every file it loads and the four license and notice files (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `Libs/LibAHTab/LICENSE` and `Data/DisenchantBuddy-LICENSE.txt`). Preserve the public-domain notice and credits in `Libs/LibStub/LibStub.lua`. Upload only the installable ZIP. Keep `dist/disenchant-review/` local.
 
 Link the public release tag next to the addon download. GitHub offers the tagged repository as **Source code (zip)** and **Source code (tar.gz)** automatically. The tag contains the Lua source, both data generation scripts and their instructions. Use the data check above to verify that the pinned inputs are accessible and reproduce the shipped tables. Keep access to the matching sources and necessary inputs available for as long as the installer is offered. [Data maintenance](disenchanting-data.md#review-and-regenerate) · [GPLv3, sections 1 and 6(d)](https://www.gnu.org/licenses/gpl-3.0.html)
 

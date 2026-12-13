@@ -2,10 +2,9 @@
 
 Use this checklist to verify in game what the offline tests simulate. Record the game build, client language, Auction House and other auction addons for each session.
 
-In-game testing for v0.4.0 confirmed both equipment minimums and switching the price used for recommendations. The repair scenarios below include checking quotes away from a merchant and comparing prices at different vendors.
-
 ## Setup and first use
 
+- [ ] Upgrade from v0.4.0 with existing SavedVariables. Before scanning, compare prices, timestamps, recommendations and preferences with their previous values. Check that the addon loads with only its bundled libraries enabled.
 - [ ] Run `/dump GetBuildInfo()`, enable Lua errors with `/console scriptErrors 1`, then `/reload`. Enable diagnostics with `/marketsense debug` before opening the Auction House.
 - [ ] Open the Auction House after login, after `/reload` and on several consecutive visits. Verify the usual opening tab, the original window dimensions and exactly one **MarketSense** tab. Select it, leave it and use `/marketsense` to return. Check the report for the absence of a manual dispatch until you click **Scan Auction House**.
 - [ ] In both English and French check the first-scan invitation, market, last successful date and count, including large numbers at your usual UI scale. On an old database the count identifies buyout listings. After a successful new scan it counts every listing read, including bids without buyout.
@@ -20,6 +19,8 @@ In-game testing for v0.4.0 confirmed both equipment minimums and switching the p
 
 ## Updated observations, interruption and persistence
 
+- [ ] If a scan ends with a partial update, compare an updated item's price with an unreadable item's previous price and date. Verify that the tab still shows the last successful scan's date and count. After a failed scan, check that all previous prices remain available.
+- [ ] If the Auction House is busy or disabled, check the message and disabled scan button. After a timeout, check the report for a missing notification or unconfirmed listings. Verify that MarketSense never retries a request automatically.
 - [ ] Scan a busy commodity twice. When the number of offers falls, verify the second scan's prices, counts and date. Search the Auction House during a scan and check that you can still use the search results.
 - [ ] Close the Auction House while waiting for scan results. On another attempt, close it while MarketSense is reading listings. Check that saved prices and their dates are still available. After an unanswered request, check the button when the countdown ends. After results arrive, check the countdown across `/reload` and a character change. Let it expire and verify that a new scan starts only when requested.
 - [ ] Repeat closure during item loading, calculation and saving where observable. Record the interrupted phase in the report. Reopen, select MarketSense, verify the previous date and prices, then make one manual retry when eligible. When local reuse is offered, the report should show the original receipt time and zero additional replication calls.

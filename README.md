@@ -6,9 +6,13 @@ MarketSense helps you decide whether to sell or disenchant an item in World of W
 
 Open the Auction House, select **MarketSense** and click **Scan Auction House**. You can switch tabs or search while the scan runs. Keep the Auction House open until MarketSense finishes saving prices. Opening the house or selecting the tab leaves the scanner idle. With the house open, `/marketsense` selects the tab.
 
-The tab shows the current market, the date of its last successful scan and the number of listings that scan read. Older saved scans show their recorded buyout listing count. While waiting for the server, the tab shows a spinner. Reading progress uses the number of listings actually processed.
+The tab shows the current market, the date of its last successful scan and the number of listings that scan read. Older saved scans show their recorded buyout listing count. A spinner indicates a wait, calculation or save. The progress bar tracks listings as MarketSense reads them, loads missing item details or checks the results.
 
-If another addon requested replication during this visit, a click can join its request or read results already received. A dispatched request starts a local 15-minute guard shared across characters. A confirmed response also starts a 15-minute guard. The countdown shows when MarketSense can send another request. Blizzard controls acceptance. An interruption or failed scan keeps the previous prices and their dates.
+If another addon requested listings during this visit, a click can join its request or use results already received. After two minutes without a response, **Still waiting** means the scan is still active. MarketSense waits up to 15 minutes from the original request. If WoW signals an update early, MarketSense checks again locally.
+
+The countdown for a new request lasts 15 minutes from dispatch and restarts when MarketSense confirms fresh results. It applies across characters and UI reloads. Blizzard can still delay or reject a request. If a scan fails or is interrupted, your previous prices keep their original dates. Check the tab for the reason and click **Scan Auction House** when available to try again.
+
+## Reading prices
 
 Item tooltips show the minimum, median and maximum buyout **per item**, how many units and listings the scan found, and how old the prices are. Each unit counts toward the median, so a listing of ten items has the same weight as ten listings of one item. MarketSense saves prices separately for the Alliance, Horde and neutral Auction Houses in each region and ruleset.
 
@@ -58,7 +62,7 @@ You can hide the material list while keeping disenchant recommendations, or keep
 
 ## Compatibility
 
-MarketSense targets **WoW Forever 1.60.1, interface 16001**. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.4.0](docs/releases/v0.4.0.md)
+MarketSense targets **WoW Forever 1.60.1, interface 16001**. The addon supports English and French, uses English for other client languages, and runs without other addons or external services. [Release notes for v0.5.0](docs/releases/v0.5.0.md)
 
 ## Installation
 
@@ -66,7 +70,7 @@ MarketSense targets **WoW Forever 1.60.1, interface 16001**. The addon supports 
 2. Check that the file `AddOns/MarketSense/MarketSense.toc` is in place.
 3. Start the game and enable **MarketSense** in the AddOns list. When updating, replace the addon folder and keep your saved prices and settings in `SavedVariables`.
 
-After updating from v0.3.0, scan each Auction House you use to collect its first all-variant prices. Your saved exact prices and preferences are available immediately. Until that scan, you can use the exact variant setting for recommendations based on recent saved equipment prices.
+Prices and preferences from v0.4.0 are available immediately. If you are updating directly from v0.3.0, scan each Auction House you use once to collect all-variant prices.
 
 ## Development and tests
 
@@ -90,4 +94,4 @@ The suite tests pricing directly and loads the addon manifest against simulated 
 
 Copyright (c) 2026 KeludOdebu. Starting with **v0.3.0**, MarketSense is licensed under the **GNU General Public License, version 3 only** (`GPL-3.0-only`). Versions 0.1.0 and 0.2.0 were released under MIT. [GPLv3](LICENSE) · [v0.1.0 license](https://github.com/campignon/market-sense/blob/v0.1.0/LICENSE) · [v0.2.0 license](https://github.com/campignon/market-sense/blob/v0.2.0/LICENSE)
 
-The disenchanting tables include contributions from DisenchantBuddy and numeric game data. Their origins, applicable terms and outstanding redistribution questions are documented in the addon. [Third-party notices](MarketSense/THIRD_PARTY_NOTICES.md)
+MarketSense bundles LibAHTab and LibStub for the Auction House tab. The disenchanting tables include contributions from DisenchantBuddy and numeric game data. The addon documents their origins, applicable terms and outstanding redistribution questions. [Third-party notices](MarketSense/THIRD_PARTY_NOTICES.md)

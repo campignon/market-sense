@@ -30,7 +30,9 @@ Closing the Auction House, changing markets or ending the session clears the act
 
 MarketSense registers one initially hidden page after Blizzard creates the native Auction House tabs. Through LibStub, addons using `LibAHTab-1-0` share a registry that places their buttons after the last native tab and keeps them outside Blizzard’s tab array. Selecting MarketSense calls `SetDisplayMode` to hide the native panels, then selects the addon button and shows its page. A post-hook hides addon pages when a native tab is selected. [Tab registration](../MarketSense/UI/AuctionHouseTab.lua) · [Bundled LibAHTab](../MarketSense/Libs/LibAHTab/LibAHTab.lua) · [Licenses](../MarketSense/THIRD_PARTY_NOTICES.md)
 
-`UI/AuctionHouseTab.lua` handles registration and selection. `UI/ScanPanel.lua` renders scanner and storage state with native fonts, button, status texture and loading spinner. The single house event frame drives the worker regardless of the visible tab. The progress bar measures indices read, deferred rows processed or audit rows checked, according to phase. The spinner covers waits, calculations and saving. The tab refreshes on selection and completion.
+`UI/AuctionHouseTab.lua` handles registration and selection. If Blizzard's tabs are still loading, `Events` retries registration while the house is open. A pending `/marketsense` selection clears on close or session change. Only the **Scan Auction House** button calls `Scanner.start()`. Switching tabs hides the page and stops its animation while the house event frame continues driving the scan.
+
+`UI/ScanPanel.lua` reads the market summary from `Storage.lastSuccess`. The progress bar measures indices read, deferred rows processed or audit rows checked, according to phase. The native spinner covers waits, calculations and saving. When idle, the page displays the result for the current market alongside the next available action or the reason scanning is blocked. [Scan panel](../MarketSense/UI/ScanPanel.lua) · [Event handling](../MarketSense/Events.lua)
 
 ## Observations and persistence
 

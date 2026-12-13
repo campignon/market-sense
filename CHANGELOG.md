@@ -6,14 +6,21 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
 ### Added
 
-- A **MarketSense** tab in the native Auction House shows market history, scan availability and progress. Use **Scan Auction House** to start a scan or `/marketsense` to select the tab while the house is open.
+- The **MarketSense** tab replaces the separate scan window. It shows the current market, the last successful scan and listing count, scan progress and the countdown for a new request. Use `/marketsense` to select the tab while the Auction House is open.
+- Diagnostic reports now distinguish the request, first notification, confirmation of updated listings, reading, item loading, calculation and saving.
+
+### Changed
+
+- After two minutes without a response, the scanner now shows **Still waiting** and keeps listening for up to 15 minutes from the original request. If WoW signals an update before the listings are readable, MarketSense checks again locally without sending another request.
 
 ### Fixed
 
-- Replication requests remain active after two minutes, up to the existing 15-minute replication guard. A notification that precedes readable listings can be recovered by checking the local buffer. An unreadable sample row no longer hides a price change observed at another index.
-- Account-wide dispatch protection survives interruption, character changes and UI reloads. Reports distinguish dispatch, notification, buffer confirmation, reading, item loading, calculation and storage. Failed scans preserve their market's last successful scan history.
+- An unreadable sample row no longer hides a price change detected in another sampled listing.
+- The account-wide wait after sending a request survives interruptions, character changes and UI reloads. A partial update preserves the date and count of the last successful scan for that market.
 
 ## [0.4.0] - 2026-12-04
 
