@@ -2,25 +2,34 @@
 
 Use this checklist to verify in game what the offline tests simulate. Record the game build, client language, Auction House and other auction addons for each session.
 
-In-game testing for v0.4.0 confirmed both equipment minimums and switching the price used for recommendations. The repair scenarios below include checking quotes away from a merchant and comparing prices at different vendors.
-
 ## Setup and first use
 
+- [ ] Upgrade from v0.4.0 with existing SavedVariables. Before scanning, compare prices, timestamps, recommendations and preferences with their previous values. Check that the addon loads with only its bundled libraries enabled.
 - [ ] Run `/dump GetBuildInfo()`, enable Lua errors with `/console scriptErrors 1`, then `/reload`. Enable diagnostics with `/marketsense debug` before opening the Auction House.
-- [ ] Open the Auction House without clicking **Scan the Auction House**. Check the report to confirm that MarketSense did not request a scan. Check the panel placement at your usual UI scale.
+- [ ] Open the Auction House after login, after `/reload` and on several consecutive visits. Verify the usual opening tab, the original window dimensions and exactly one **MarketSense** tab. Select it, leave it and use `/marketsense` to return. Check the report for the absence of a manual dispatch until you click **Scan Auction House**.
+- [ ] In both English and French check the first-scan invitation, market, last successful date and count, including large numbers at your usual UI scale. On an old database the count identifies buyout listings. After a successful new scan it counts every listing read, including bids without buyout.
 - [ ] Before the first scan, hover over one item a vendor buys, several of the same item and an item with no vendor value. Compare the price per item with what a vendor pays for one. Check for duplicate vendor prices, including when the item details first appear.
 
 ## Requests and large markets
 
 - [ ] Keep your usual addons enabled. With an addon that scans when you open the Auction House, click the MarketSense button before the results arrive. On another visit, click after they arrive. Check who requested the scan, when the results arrived and how many requests were sent in the report. Each listing should count once. An item update alone may be insufficient to confirm that the prices are up to date.
 - [ ] Start a scan and click the button again while it is running. Check that only one scan starts. At an Auction House with roughly 300,000 listings, open your bags during the scan. Watch the listing count and the separate counts of items and listings awaiting details. Record the time spent reading listings, loading item details and calculating prices.
+- [ ] While waiting for the server, check that the spinner is visible. If the wait reaches two minutes without a notification, verify that the status changes to **Still waiting** and the scan remains active. During reading, compare the progress bar with the displayed listing count. During item loading, check that the bar advances as deferred listings are processed. Calculation and saving show a spinner. After success, check the updated date, listing count and an item price.
 - [ ] Choose a listing with several items. Compare its quantity and price per item with the Auction House listing. Check that a bid-only listing contributes no buyout price. Compare two pieces of equipment with the same item ID but different suffixes. Each should have its own prices. For a version with few offers, check all three prices and the listing count.
 
 ## Updated observations, interruption and persistence
 
+- [ ] If a scan ends with a partial update, compare an updated item's price with an unreadable item's previous price and date. Verify that the tab still shows the last successful scan's date and count. After a failed scan, check that all previous prices remain available.
+- [ ] If the Auction House is busy or disabled, check the message and disabled scan button. After a timeout, check the report for a missing notification or unconfirmed listings. Verify that MarketSense never retries a request automatically.
 - [ ] Scan a busy commodity twice. When the number of offers falls, verify the second scan's prices, counts and date. Search the Auction House during a scan and check that you can still use the search results.
 - [ ] Close the Auction House while waiting for scan results. On another attempt, close it while MarketSense is reading listings. Check that saved prices and their dates are still available. After an unanswered request, check the button when the countdown ends. After results arrive, check the countdown across `/reload` and a character change. Let it expire and verify that a new scan starts only when requested.
+- [ ] Repeat closure during item loading, calculation and saving where observable. Record the interrupted phase in the report. Reopen, select MarketSense, verify the previous date and prices, then make one manual retry when eligible. When local reuse is offered, the report should show the original receipt time and zero additional replication calls.
 - [ ] After a successful scan, check an item variant whose listings have disappeared. If other variants are available, verify their combined minimum and listing count. If the entire item is absent, check for the usual no-buyout message. Verify that prices saved for other Auction Houses are still available.
+
+## Auction House tab compatibility
+
+- [ ] With another addon that adds an Auction House tab, switch between its tab, MarketSense and the native Buy, Sell and Auctions tabs. During a scan, search for an item, open and dismiss its buy dialog, then select a bag item for sale. Verify that each tab shows its own controls and prices, that focus returns after a dialog closes and that the scan continues when you leave MarketSense.
+- [ ] Enable `/console taintLog 2` and reload. Use each tab, close the house, enter combat and use a bag item or bag action permitted in combat. Check for Lua errors, blocked-action messages and relevant entries in `Logs/taint.log`. Repeat with MarketSense alone and restore the original taintLog setting. Record any other tab addon because independent tab managers may position buttons differently.
 
 ## Tooltips and markets
 
@@ -52,4 +61,4 @@ In-game testing for v0.4.0 confirmed both equipment minimums and switching the p
 
 ## Collecting a diagnostic report
 
-After the attempt, run `/marketsense report` to display the timestamped events, phase transitions and summary. The log holds up to 32 lines. After `/reload` or a normal logout, the most recent saved report is in the `diagnostic` field of `_forever_/WTF/Account/<account>/SavedVariables/MarketSense.lua`. Include that field, the build, market, other scan addons and the panel message when reporting a problem. Run `/marketsense debug` again to turn logging off. It defaults to off each time the addon loads.
+With diagnostics enabled, run `/marketsense report` after the scan. The report shows who initiated the request, when the first notification arrived, when the buffer was confirmed, how many rows were read and where the scan finished. It also lists local rechecks and the time spent in each phase. A global Auction House error can come from a concurrent search. A notification that arrives after the wait ends is logged separately if no scan is active. The log holds up to 32 lines. After `/reload` or a normal logout, the latest saved report is in the `diagnostic` field of `_forever_/WTF/Account/<account>/SavedVariables/MarketSense.lua`. Include that field, the build, market, other scan addons and the tab message when reporting a problem. Run `/marketsense debug` again to turn logging off. It defaults to off each time the addon loads.

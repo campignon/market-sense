@@ -208,6 +208,11 @@ local function publish(job, groups, issues, commodity, classes, checkpoint)
         end
     end
     ns.Scanner.phase(job, "publishing")
+    if job.readIssues then
+        snapshot.lastSuccess = ns.Storage.lastSuccess(ns.Storage.get(job.market))
+    else
+        snapshot.lastSuccess = {at=job.receivedAt, rows=job.read}
+    end
     snapshot.duration = GetTime() - job.start
     if not ns.Storage.replace(job.market, snapshot, checkpoint, function()
         ns.Scanner.checkBuffer(job)

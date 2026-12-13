@@ -90,6 +90,20 @@ function Storage.get(key)
     return Storage.db and Storage.db.markets[key]
 end
 
+-- Older snapshots recorded priced buyout listings only. Keep that distinction
+-- when showing their history or carrying it through a per-item read issue.
+function Storage.lastSuccess(snapshot)
+    if not snapshot then return end
+    local summary = snapshot.lastSuccess
+    if type(summary) == "table" and ns.integer(summary.at) and summary.at > 0
+        and summary.at <= snapshot.scannedAt and (ns.integer(summary.rows) or ns.integer(summary.buyouts)) then
+        return summary
+    end
+    if not next(snapshot.issues or {}) then
+        return {at=snapshot.scannedAt, buyouts=snapshot.listings}
+    end
+end
+
 function Storage.replace(key, snapshot, checkpoint, beforeCommit)
     if not Storage.db or type(key) ~= "string" or not validSnapshot(snapshot, checkpoint) then return false end
     if beforeCommit then beforeCommit() end

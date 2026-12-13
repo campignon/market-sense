@@ -18,6 +18,182 @@ local function again(e)
     assert(e.ns.Scanner.start())
 end
 
+test("timely and slow replies use the dispatch clock, including an event queued before expiry", function()
+    for _, delay in ipairs({1,119,121,180,899}) do
+        local e=fixture()
+        e:begin()
+        e:tick(delay)
+        assert(e.ns.Scanner.job)
+        e.rows={row(8,24,3)}
+        local at=GetServerTime()
+        e:deliver()
+        e:tick(3)
+        e:drain()
+        eq(e.ns.Scanner.result,"success") eq(e.calls,1)
+        eq(current(e).scannedAt,at) eq(current(e).items["8"].median,8)
+    end
+end)
+
+test("an event inside dispatch is armed before the call and duplicate signals start one reader", function()
+    local e=fixture()
+    e.rows={row(6,16)}
+    e.onRequest=function() e:deliver() e:deliver() end
+    local readers, run = 0, e.ns.Reader.run
+    e.ns.Reader.run=function(job) readers=readers+1 run(job) end
+    e:begin() e:drain()
+    eq(readers,1) eq(e.calls,1) eq(current(e).listings,1)
+end)
+
+test("closing inside dispatch keeps the interruption and guard without arming another wait", function()
+    local e=fixture()
+    e:event("AUCTION_HOUSE_SHOW")
+    e.onRequest=function() e:event("AUCTION_HOUSE_CLOSED") end
+    eq(e.ns.Scanner.start(),false)
+    eq(e.ns.Scanner.result,"interrupted") eq(e.ns.Scanner.resultPhase,"dispatching")
+    e:event("AUCTION_HOUSE_SHOW") e:deliver() e:tick()
+    eq(e.ns.Scanner.job,nil) eq(e.ns.Scanner.blocker(),"pendingGuard") eq(e.calls,1)
+end)
+
+test("a new external generation at expiry cannot extend an older manual job", function()
+    local e=fixture()
+    e:begin()
+    e.now,e.uptime=e.now+901,e.uptime+901
+    C_AuctionHouse.ReplicateItems()
+    e:tick()
+    eq(e.ns.Scanner.result,"noResponse") eq(e.ns.Scanner.readyStatus(),"joinReady")
+    assert(e.ns.Scanner.start())
+    e.rows={row(72,3)}
+    finish(e) eq(e.calls,2) eq(current(e).items["72"].median,3)
+end)
+
+test("a notified buffer can become readable later without a second event or dispatch", function()
+    local e=fixture()
+    e:begin()
+    e:event("REPLICATE_ITEM_LIST_UPDATE") e:tick()
+    eq(e.ns.Scanner.job.phase,"checkingResponse")
+    e.buffer={row(8,24,3)}
+    e:tick(1) e:drain()
+    eq(e.calls,1) eq(current(e).items["8"].median,8)
+    local silent=fixture()
+    silent:begin()
+    silent.buffer={row(42,1)}
+    silent:tick(900)
+    eq(silent.ns.Scanner.result,"noResponse") eq(current(silent),nil)
+end)
+
+test("a cold baseline sample permits independent evidence at another index", function()
+    local e=fixture()
+    e.buffer={{qty=1,buyout=20},row(7,15)}
+    e:begin()
+    e.rows={row(6,20),row(7,18)}
+    finish(e)
+    eq(e.ns.Scanner.result,"success") eq(current(e).items["7"].median,18)
+end)
+
+test("immediate, late and locally rechecked buffers retain the same V0.4.0 financial aggregates", function()
+    for _,delivery in ipairs({"immediate","late","probe"}) do
+        local e=fixture()
+        e.items[7],e.items[8]={class=4,level=20},{commodity=true}
+        local a,b="item:7::::::::::::1:101","item:7::::::::::::1:102"
+        e.rows={row(7,101,2,a),row(7,30,1,a),row(7,80,2,b),row(7,0,1,b),
+            row(8,30,3),row(8,100,5)}
+        e:begin()
+        if delivery=="late" then e:tick(180) end
+        if delivery=="probe" then
+            e:event("REPLICATE_ITEM_LIST_UPDATE") e:tick()
+            e.buffer=e.rows
+            e:tick(2) e:drain()
+        else
+            finish(e)
+        end
+        local s=current(e)
+        eq(s.itemCount,2) eq(s.listings,5)
+        local expected={
+            ["7/i=20/b=101"]={30,50.5,50.5,3,2},
+            ["7/i=20/b=102"]={40,40,40,2,1},
+            ["8"]={10,20,20,8,2},
+        }
+        for key, values in pairs(expected) do
+            for i, field in ipairs({"min","median","max","quantity","listings"}) do
+                eq(s.items[key][field],values[i])
+            end
+        end
+        eq(s.allVariants[7].min,30) eq(s.allVariants[7].listings,3)
+        eq(e.calls,1) eq(e.browses,0)
+    end
+end)
+
+test("a failed or interrupted visit cannot adopt a late response on a new character", function()
+    local e, old=seed()
+    again(e)
+    e:event("AUCTION_HOUSE_CLOSED")
+    e.rows={row(12,5)} e:deliver()
+    local retry=fixture(nil,MarketSenseDB)
+    retry.now=e.now+80
+    retry.npc="Horde"
+    retry:event("AUCTION_HOUSE_SHOW")
+    retry.rows=e.rows
+    retry:reply()
+    local why,left=retry.ns.Scanner.blocker()
+    eq(why,"pendingGuard") eq(left,820)
+    eq(current(retry),nil) eq(retry.ns.Storage.get("EU/Normal/Alliance"),old)
+    retry:tick(left)
+    assert(retry.ns.Scanner.start())
+    retry.rows={row(77,8)} finish(retry)
+    eq(current(retry).items["12"],nil) eq(retry.calls,1)
+end)
+
+test("closing the house drops staged work at each suspendable phase", function()
+    for _, phase in ipairs({"waiting","checkingResponse","reading","loading","auditing","calculating","publishing"}) do
+        local e, old=seed()
+        again(e)
+        if phase == "checkingResponse" then
+            e:event("REPLICATE_ITEM_LIST_UPDATE") e:tick()
+        elseif phase ~= "waiting" then
+            e.rows={{id=6,qty=1,buyout=8},row(77,12)}
+            local transition=e.ns.Scanner.phase
+            e.ns.Scanner.phase=function(job, nextPhase)
+                transition(job,nextPhase)
+                if nextPhase==phase and coroutine.running() then coroutine.yield() end
+            end
+            if phase=="reading" then
+                -- Force a real slice boundary during the initial index pass.
+                for i=3,12000 do e.rows[i]=row(77,12) end
+            end
+            e:reply()
+            if phase~="reading" and phase~="loading" then
+                if phase=="auditing" then C_AuctionHouse.ReplicateItems() e:event("REPLICATE_ITEM_LIST_UPDATE") end
+                e.rows[1].link="item:6"
+                e:event("ITEM_DATA_LOAD_RESULT",6,true)
+                for _=1,20 do
+                    if e.ns.Scanner.job.phase==phase then break end
+                    e:tick()
+                end
+            end
+        end
+        eq(e.ns.Scanner.job.phase,phase)
+        e:event("AUCTION_HOUSE_CLOSED") e:deliver() e:tick(4)
+        eq(e.ns.Scanner.result,"interrupted") eq(e.ns.Scanner.resultPhase,phase)
+        eq(current(e),old)
+    end
+end)
+
+test("a competing dispatch during publication cannot replace valid prices with unaudited rows", function()
+    local e,old=seed()
+    again(e)
+    local transition=e.ns.Scanner.phase
+    e.ns.Scanner.phase=function(job,phase)
+        transition(job,phase)
+        if phase=="publishing" then coroutine.yield() end
+    end
+    e.rows={row(42,50)}
+    e:reply()
+    C_AuctionHouse.ReplicateItems()
+    e:event("REPLICATE_ITEM_LIST_UPDATE")
+    e:drain()
+    eq(e.ns.Scanner.result,"overlap") eq(current(e),old)
+end)
+
 test("installation, reload, idle events and opening the auction house never scan", function()
     for _, saved in ipairs({{}, {schemaVersion=1, markets={}, lastRequestAt=1700000000, lastManualRequestAt=1700000000}}) do
         local e = fixture("frFR",saved)
@@ -25,6 +201,7 @@ test("installation, reload, idle events and opening the auction house never scan
         e:event("REPLICATE_ITEM_LIST_UPDATE")
         e:tick(400)
         eq(e.calls,0) eq(e.browses,0)
+        e.ns.AuctionHouseTab.select()
         assert(e.ns.Panel.frame.button.enabled)
         e:event("AUCTION_HOUSE_CLOSED")
         local reload = fixture(nil,MarketSenseDB)
@@ -43,8 +220,8 @@ test("pending reload guard, fresh-receipt countdown and invalid wall timestamps"
     reload.now, reload.uptime = reload.now+70,2
     reload:event("AUCTION_HOUSE_SHOW")
     local why, delay = reload.ns.Scanner.blocker()
-    eq(why,"pendingGuard") eq(delay,50)
-    reload:tick(50)
+    eq(why,"pendingGuard") eq(delay,830)
+    reload:tick(830)
     eq(reload.ns.Scanner.blocker(),nil)
     eq(reload.calls,0)
     local good,s = seed()
@@ -110,8 +287,8 @@ test("unchanged buffer and unsolicited cache updates never timestamp old observa
     local e,old=seed()
     again(e)
     e:event("REPLICATE_ITEM_LIST_UPDATE") e:tick(1)
-    eq(e.ns.Scanner.job.phase,"waiting")
-    e:tick(120)
+    eq(e.ns.Scanner.job.phase,"checkingResponse")
+    e:tick(900)
     eq(e.ns.Scanner.result,"stale")
     eq(current(e),old)
     eq(MarketSenseDB.lastResponseAt,old.scannedAt)
@@ -131,7 +308,8 @@ test("no response, native call errors, channel availability and explicit disable
     assert(e.ns.Scanner.start())
     e.now=e.now+1000
     e:tick(1) eq(e.ns.Scanner.job.phase,"waiting")
-    e:tick(119) eq(e.ns.Scanner.result,"noResponse")
+    e:tick(119) eq(e.ns.Scanner.job.slow,true)
+    e:tick(780) eq(e.ns.Scanner.result,"noResponse")
     eq(e.ns.Scanner.blocker(),nil) eq(MarketSenseDB.lastResponseAt,nil)
     assert(e.ns.Scanner.start())
     e:event("AUCTION_HOUSE_DISABLED")
@@ -329,7 +507,7 @@ end)
 test("diagnostics are opt-in, bounded and recoverable after reload",function()
     local e=fixture()
     e:begin() eq(MarketSenseDB.diagnostic,nil)
-    e:tick(121)
+    e:tick(901)
     SlashCmdList.MARKETSENSE("debug")
     e.rows={row(3,6)}
     assert(e.ns.Scanner.start())
@@ -338,12 +516,53 @@ test("diagnostics are opt-in, bounded and recoverable after reload",function()
     e:tick() e:drain()
     local report=MarketSenseDB.diagnostic
     for _, fragment in ipairs({"ReplicateItems manual","evidence=changed-buffer","events=1001",
-        "read=1","elapsed="}) do
+        "read=1","elapsed=","sentAt=","firstEventAt=","bufferConfirmedAt=","dispatchToEvent=",
+        "waitLimit=900s","preparing=","dispatching=","waiting=","reading=","calculating=","publishing="}) do
         assert(report:find(fragment,1,true),fragment)
     end
     assert(#report<6000)
     local reload=fixture(nil,MarketSenseDB)
     eq(reload.ns.Diagnostics.enabled,false) eq(MarketSenseDB.diagnostic,report)
+end)
+
+test("reports distinguish a silent wait, a late notification, and a concurrent native error", function()
+    local e=fixture()
+    SlashCmdList.MARKETSENSE("debug")
+    e:begin()
+    e:event("AUCTION_HOUSE_SHOW_ERROR",13)
+    e:tick(900)
+    eq(e.ns.Scanner.result,"noResponse")
+    local report=MarketSenseDB.diagnostic
+    for _,field in ipairs({"phase=waiting","total=unknown","firstEventAt=none","globalHouseError=13"}) do
+        assert(report:find(field,1,true))
+    end
+    e.rows={row(4,42)}
+    e:reply()
+    assert(MarketSenseDB.diagnostic:find("unattributed replication event after noResponse",1,true))
+    eq(current(e),nil)
+    assert(e.ns.Scanner.start())
+    e:event("AUCTION_HOUSE_SHOW_ERROR",13)
+    e.rows={row(7,28)} finish(e)
+    eq(e.ns.Scanner.result,"success") eq(e.calls,2)
+    local expired=fixture()
+    expired:begin()
+    expired.now, expired.uptime=expired.now+901, expired.uptime+901
+    expired.rows={row(6,11)} expired:reply()
+    eq(expired.ns.Scanner.result,"lateResponse") eq(current(expired),nil)
+end)
+
+test("an interrupted call and a second addon in a new visit remain unattributed", function()
+    local e=fixture()
+    e:begin() e:event("AUCTION_HOUSE_CLOSED")
+    e:event("AUCTION_HOUSE_SHOW")
+    C_AuctionHouse.ReplicateItems()
+    e.rows={row(66,32)} e:reply()
+    eq(e.ns.Scanner.blocker(),"pendingGuard") eq(e.ns.Scanner.start(),false)
+    eq(e.calls,2) eq(current(e),nil)
+    e:tick(901)
+    assert(e.ns.Scanner.start())
+    e.rows={row(67,41)} finish(e)
+    eq(current(e).items["66"],nil) eq(current(e).items["67"].median,41)
 end)
 
 test("300k and 500k lots with a hot item, many IDs and late missing variants",function()
@@ -506,7 +725,7 @@ test("delayed global response from a different house cannot be published under t
     e:deliver() e:tick()
     eq(e.ns.Scanner.blocker(),"pendingGuard")
     eq(e.ns.Scanner.start(),false) eq(current(e),nil) eq(e.calls,2)
-    e:tick(120)
+    e:tick(900)
     assert(e.ns.Scanner.start())
     e.rows={row(55,7)}
     finish(e) eq(current(e).items["42"],nil) eq(current(e).items["55"].median,7)
