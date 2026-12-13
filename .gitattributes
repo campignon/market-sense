@@ -1,3 +1,6 @@
 LICENSE text eol=lf
 MarketSense/Data/DisenchantData.lua text eol=lf
+MarketSense/Data/Farming.lua text eol=lf
+scripts/data/farming.json text eol=lf
+MarketSense/Data/Farming-NOTICES.txt -text
 MarketSense/Data/DisenchantBuddy-LICENSE.txt -text

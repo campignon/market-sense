@@ -1,6 +1,22 @@
 local _, ns = ...
 if GetLocale() ~= "frFR" then return end
 ns.L = setmetatable({
+    farmTab = "Opportunités", farmItem = "Ressource", farmNet = "Net / unité", farmGain = "Gain / unité",
+    farmValue = "Valeur / fouille", farmHour = "Est. / heure", farmRate = "Cadavres fouillés par heure",
+    farmLevel = "Niveau maximal", farmZone = "Zone", farmAllZones = "Toutes les zones",
+    farmCreature = "Créature (niveau)", farmChance = "Fréq.", farmUnits = "Qté / fouille", farmUnitsHour = "Qté / h",
+    farmScan = "Lancez un nouveau scan depuis l’onglet MarketSense pour voir les opportunités actuelles.",
+    farmLevelHint = "Saisissez un niveau maximal de créature.", farmLoading = "Chargement des objets…",
+    farmEmpty = "Aucune ressource admissible sur ce marché avec ces filtres.",
+    farmPrices = "Marchand %s   ·   Minimum HV %s   ·   Net %s   ·   Gain %s",
+    farmSupply = "%s annonces   ·   %s unités en vente",
+    farmCounts = "Ressource trouvée lors de %d fouilles sur %d · Unités au total : %s",
+    farmReports = "Installations Everloot : %s avec la ressource sur %s ayant signalé des fouilles.",
+    farmSmallSample = "Estimation à partir de 15 fouilles dont 3 avec la ressource.",
+    farmNoQuantity = "Quantités incomplètes pour cette créature.",
+    farmNoRate = "Saisissez un nombre de cadavres fouillés par heure pour estimer le revenu horaire.",
+    farmUnavailable = "Estimation indisponible pour cette valeur.",
+    farmNote = "Estimation au rythme saisi si la ressource se vend au minimum HV. Les fouilles peuvent inclure du butin de groupe.",
     scanButton = "Scanner l'hôtel des ventes",
     analysis = "Analyse du marché",
     scanDescription = "Scannez les annonces de cet hôtel des ventes pour actualiser les prix et les recommandations de vente de MarketSense.",

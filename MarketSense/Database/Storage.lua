@@ -104,8 +104,38 @@ function Storage.lastSuccess(snapshot)
     end
 end
 
+-- A partial publication keeps only the catalogue prices from the preceding complete scan.
+-- Older partial snapshots have a success timestamp but may lack these original prices.
+function Storage.farmSnapshot(snapshot)
+    if not snapshot then return end
+    local success = Storage.lastSuccess(snapshot)
+    if not success then return end
+    if not next(snapshot.issues or {}) and success.at == snapshot.scannedAt then return snapshot end
+    local prior = snapshot.farmLastSuccess
+    if type(prior) == "table" and prior.scannedAt == success.at and type(prior.items) == "table" then
+        return prior
+    end
+end
+
 function Storage.replace(key, snapshot, checkpoint, beforeCommit)
     if not Storage.db or type(key) ~= "string" or not validSnapshot(snapshot, checkpoint) then return false end
+    if next(snapshot.issues or {}) then
+        local old = Storage.get(key)
+        local prior = Storage.farmSnapshot(old)
+        if prior and old == prior then
+            local items = {}
+            for id in pairs(ns.FarmingData.items) do
+                local itemKey = tostring(id)
+                local row = prior.items[itemKey]
+                if row then
+                    items[itemKey] = {min=row.min, listings=row.listings, quantity=row.quantity, at=row.at}
+                end
+            end
+            snapshot.farmLastSuccess = {scannedAt=prior.scannedAt, items=items}
+        else
+            snapshot.farmLastSuccess = prior
+        end
+    end
     if beforeCommit then beforeCommit() end
     Storage.db.markets[key] = snapshot
     return true

@@ -1,2 +1,6 @@
 /docs/development/codex/
 /dist/
+/.env
+
+# Local development investigations
+/docs/investigations/

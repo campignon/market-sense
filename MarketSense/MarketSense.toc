@@ -17,12 +17,16 @@ Pricing\Identity.lua
 Pricing\Recommendation.lua
 Data\DisenchantData.lua
 Pricing\Disenchant.lua
+Data\Farming.lua
+Farming\Sources.lua
+Farming\Opportunities.lua
 Database\Storage.lua
 Diagnostics.lua
 AuctionHouse\Client.lua
 AuctionHouse\Reader.lua
 AuctionHouse\Scanner.lua
 UI\ScanPanel.lua
+UI\Opportunities.lua
 UI\AuctionHouseTab.lua
 UI\Tooltips.lua
 UI\Options.lua

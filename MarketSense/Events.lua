@@ -21,6 +21,7 @@ local function update(_, elapsed)
     if not scanner.job then scanner.refreshMarket() end
     if not ns.AuctionHouseTab.button then ns.AuctionHouseTab.install() end
     panel.refresh()
+    ns.FarmPanel.refresh()
 end
 
 frame:SetScript("OnEvent", function(self, event, arg, success)

@@ -26,15 +26,21 @@ Modules share the addon’s private namespace. The scan button calls `Scanner`, 
 
 Closing the Auction House, changing markets or ending the session clears the active scan and its request context. If a competing response arrives too late to verify the listing and price distributions, the scanner discards the pending results. An inconclusive response also preserves the previous observation. This includes consecutive empty buffers, which have identical samples.
 
-## Native Auction House tab
+## Native Auction House tabs
 
-MarketSense registers one initially hidden page after Blizzard creates the native Auction House tabs. Through LibStub, addons using `LibAHTab-1-0` share a registry that places their buttons after the last native tab and keeps them outside Blizzard’s tab array. Selecting MarketSense calls `SetDisplayMode` to hide the native panels, then selects the addon button and shows its page. A post-hook hides addon pages when a native tab is selected. [Tab registration](../MarketSense/UI/AuctionHouseTab.lua) · [Bundled LibAHTab](../MarketSense/Libs/LibAHTab/LibAHTab.lua) · [Licenses](../MarketSense/THIRD_PARTY_NOTICES.md)
+MarketSense registers two pages in the shared native tab registry. The original MarketSense page owns the scan controls. Opportunities builds its widgets on first selection inside the same Auction House frame.
+
+Both pages start hidden. Through LibStub, addons using `LibAHTab-1-0` share a registry that places their buttons after the last native tab and keeps them outside Blizzard’s tab array. Selecting a page calls `SetDisplayMode` and shows its frame. A post-hook hides addon pages when a native tab is selected. [Tab registration](../MarketSense/UI/AuctionHouseTab.lua) · [Bundled LibAHTab](../MarketSense/Libs/LibAHTab/LibAHTab.lua) · [Licenses](../MarketSense/THIRD_PARTY_NOTICES.md)
 
 `UI/AuctionHouseTab.lua` handles registration and selection. If Blizzard's tabs are still loading, `Events` retries registration while the house is open. A pending `/marketsense` selection clears on close or session change. Only the **Scan Auction House** button calls `Scanner.start()`. Switching tabs hides the page and stops its animation while the house event frame continues driving the scan.
 
 `UI/ScanPanel.lua` reads the market summary from `Storage.lastSuccess`. The progress bar measures indices read, deferred rows processed or audit rows checked, according to phase. The native spinner covers waits, calculations and saving. When idle, the page displays the result for the current market alongside the next available action or the reason scanning is blocked. [Scan panel](../MarketSense/UI/ScanPanel.lua) · [Event handling](../MarketSense/Events.lua)
 
 ## Observations and persistence
+
+The Opportunities page captures one market snapshot, house cut, observation time and freshness limit per calculation. It looks up at most one simple price for each catalogue ID. When a partial publication replaces a complete scan, storage preserves its catalogue rows and their timestamps in `farmLastSuccess`. Later partial publications retain those same prices across reloads. A complete empty scan supersedes all previous opportunities. Older partial saves can contain only the last success date. In that case the page invites a new scan.
+
+The generated catalogue indexes Everloot corpse observations by item ID. Each relation points to a creature with bilingual metadata from ForeverDB by Fatedfr. The source reader filters by maximum level and zone, exposes every positive observation and computes units per looted corpse only for eligible samples. Missing estimates remain nil throughout pricing and ranking. The client supplies vendor prices, item details and localized map names. The visible page requests up to six uncached items per refresh and coalesces arrivals. Both lists reuse visible row buttons while scrolling. The hourly input lives only on the page and updates visible hourly cells in place. [Catalogue and maintenance](farming-data.md) · [Source filtering](../MarketSense/Farming/Sources.lua) · [Pricing and sorting](../MarketSense/Farming/Opportunities.lua) · [Native page](../MarketSense/UI/Opportunities.lua)
 
 Each usable replication response replaces the market with the buyouts actually observed. The receipt time applies to every newly calculated variant, even if the new observation contains fewer units or listings. An absent variant or one with only bids contributes no price. A fresh empty market clears the previous prices for that market.
 

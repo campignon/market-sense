@@ -4,11 +4,23 @@ Use this checklist to verify in game what the offline tests simulate. Record the
 
 ## Setup and first use
 
-- [ ] Upgrade from v0.4.0 with existing SavedVariables. Before scanning, compare prices, timestamps, recommendations and preferences with their previous values. Check that the addon loads with only its bundled libraries enabled.
+- [ ] Upgrade from v0.4.0 and v0.5.0 with existing SavedVariables. Before scanning, compare prices, timestamps, recommendations and preferences with their previous values. Check that the addon loads with only its bundled libraries enabled.
 - [ ] Run `/dump GetBuildInfo()`, enable Lua errors with `/console scriptErrors 1`, then `/reload`. Enable diagnostics with `/marketsense debug` before opening the Auction House.
-- [ ] Open the Auction House after login, after `/reload` and on several consecutive visits. Verify the usual opening tab, the original window dimensions and exactly one **MarketSense** tab. Select it, leave it and use `/marketsense` to return. Check the report for the absence of a manual dispatch until you click **Scan Auction House**.
+- [ ] Open the Auction House after login, after `/reload` and on several consecutive visits. Verify the usual opening tab, the original window dimensions and exactly one **MarketSense** tab and one **Opportunities** tab. Switch between them and use `/marketsense` to return to the scan controls. Check the report for the absence of a manual dispatch until you click **Scan Auction House**.
 - [ ] In both English and French check the first-scan invitation, market, last successful date and count, including large numbers at your usual UI scale. On an old database the count identifies buyout listings. After a successful new scan it counts every listing read, including bids without buyout.
 - [ ] Before the first scan, hover over one item a vendor buys, several of the same item and an item with no vendor value. Compare the price per item with what a vendor pays for one. Check for duplicate vendor prices, including when the item details first appear.
+
+## Farming opportunities
+
+- [ ] Open the native Auction House in English and French. Switch between Buy, Sell, Auctions, MarketSense and Opportunities, including with another auction addon. Verify selection, borders, scrollbars, long creature names, item icons, native tooltips and coin textures at ordinary and reduced UI scales.
+- [ ] On a fresh character, check that the maximum level is the player's level and the rate field is empty. Lower the level, choose a zone and switch back to all zones. Check that low-level camps remain eligible.
+- [ ] With cold item data, open the tab and wait for item names and vendor prices. Type rates while data arrives. Confirm that there is no input freeze, new auction request or repeated scan.
+- [ ] Select a resource with many camps, scroll to the last one and select it. Confirm the highlighted row, level, zone and observed frequency. Hover for occurrences, corpses looted, total units and install counts. Check row reuse by scrolling back, switching resources and changing zones.
+- [ ] Choose a camp with fewer than 15 looted corpses or three occurrences. Check that the frequency remains visible, estimated cells show dashes and the tooltip explains the sample requirement. Check the separate quantity explanation if an incomplete stack is available. Switch to a qualifying camp and verify the estimates return.
+- [ ] Try **Corpses looted per hour** / **Cadavres fouillés par heure** at 0, 30 and 60. Clear the field and paste invalid or negative text. Check the hourly explanation, the per-corpse values and the absence of an hourly zero on unestimated rows. At 60 the hourly figures should be twice those at 30 before display rounding.
+- [ ] Check the value sort puts estimates first and other items in descending net price order. Confirm that net and gain sorts include every item. Check the credit, group loot note and French headings at reduced scale.
+- [ ] Run a scan in MarketSense and switch to Opportunities during the scan. Verify publication updates the open table, a failed scan preserves the previous prices, and a successful empty scan clears them. Check a faction house and a neutral house, including the different cuts and the displayed scan age.
+- [ ] Check the empty and expired-price prompts. Leave the tab open across expiry or change the allowed price age. Compare time to first paint and frame rate on a busy market while scanning, with a warm and cold cache.
 
 ## Requests and large markets
 

@@ -27,23 +27,34 @@ When checking a newer tag or build, substitute its value. Review the diff. If it
 python scripts/update_disenchant.py --write --tag v2.9.0 --build 1.60.1.71139
 ```
 
-Run both test suites for every release, even when the data is unchanged. Check affected items in Forever after a data update.
+The maintenance guide covers prerequisites, failed checks and the review required for removed levels or restrictions. [Disenchanting data maintenance](disenchanting-data.md#review-and-regenerate)
+
+## Check the farming catalogue before each release
+
+Prepare a fresh Everloot candidate and review its changes against the pinned ForeverDB metadata. Use the saved pages to verify the exact revision before tagging. Keep raw pages, review candidates and credentials local. [Refresh and review procedure](farming-data.md#rebuild-or-update)
+
+## Validate the addon
+
+Check the installed catalogue against the reviewed source and run both test suites for every release, even when the data is unchanged. Check affected items in Forever after a data update.
 
 ```sh
+python -B scripts/update_farming.py --check
 lua Tests/run.lua
 python -B -m unittest discover -s Tests -p "test_*.py"
 ```
 
-The maintenance guide covers prerequisites, failed checks and the review required for removed levels or restrictions. [Disenchanting data maintenance](disenchanting-data.md#review-and-regenerate)
-
 ## Package the addon
+
+Keep development reports, experimental scripts, scan extracts, local caches and prompts outside the published source and release ZIP.
 
 Use a clean checkout of the release tag so that the root `LICENSE` matches the tagged addon. From the repository root, build the installable ZIP in PowerShell.
 
 ```powershell
-$tag = 'v0.5.0'
+git diff --quiet HEAD -- MarketSense LICENSE
+if ($LASTEXITCODE) { throw 'The addon or license differs from the checked-out revision.' }
 $version = (Select-String -Path MarketSense/MarketSense.toc -Pattern '^## Version: (.+)$').Matches.Groups[1].Value
-if ("v$version" -ne $tag -or (git rev-parse HEAD) -ne (git rev-parse "$tag^{commit}")) { throw 'Check the release tag and TOC version.' }
+$tag = "v$version"
+if ((git rev-parse HEAD) -ne (git rev-parse "$tag^{commit}")) { throw 'Check the release tag and TOC version.' }
 $name = "MarketSense-$version"
 New-Item -ItemType Directory -Force -Path dist | Out-Null
 git -c core.autocrlf=false archive --format=zip "--output=dist/$name.zip" --prefix=MarketSense/ --add-file=LICENSE "${tag}:MarketSense"
@@ -51,9 +62,9 @@ if ($LASTEXITCODE) { throw 'Packaging failed.' }
 tar -tf "dist/$name.zip"
 ```
 
-Check that the ZIP has a single `MarketSense/` folder containing the matching TOC, every file it loads and the four license and notice files (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `Libs/LibAHTab/LICENSE` and `Data/DisenchantBuddy-LICENSE.txt`). Preserve the public-domain notice and credits in `Libs/LibStub/LibStub.lua`. Upload only the installable ZIP. Keep `dist/disenchant-review/` local.
+Check that the ZIP has a single `MarketSense/` folder containing the matching TOC, every file it loads and the five license and notice files (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `Libs/LibAHTab/LICENSE`, `Data/DisenchantBuddy-LICENSE.txt` and `Data/Farming-NOTICES.txt`). Preserve the public-domain notice and credits in `Libs/LibStub/LibStub.lua`. Upload only the installable ZIP. Keep the review files in `dist/` local.
 
-Link the public release tag next to the addon download. GitHub offers the tagged repository as **Source code (zip)** and **Source code (tar.gz)** automatically. The tag contains the Lua source, both data generation scripts and their instructions. Use the data check above to verify that the pinned inputs are accessible and reproduce the shipped tables. Keep access to the matching sources and necessary inputs available for as long as the installer is offered. [Data maintenance](disenchanting-data.md#review-and-regenerate) · [GPLv3, sections 1 and 6(d)](https://www.gnu.org/licenses/gpl-3.0.html)
+Link the public release tag next to the addon download. GitHub offers the tagged repository as **Source code (zip)** and **Source code (tar.gz)** automatically. Include the addon source, both generators, the disenchanting Lua reader, the reviewed farming input `scripts/data/farming.json` and their instructions in the tag. Keep access to the matching sources and necessary inputs available for as long as the installer is offered. [Redistribution notices](../MarketSense/THIRD_PARTY_NOTICES.md) · [GPLv3, sections 1 and 6(d)](https://www.gnu.org/licenses/gpl-3.0.html)
 
 ## Publish the release notes
 

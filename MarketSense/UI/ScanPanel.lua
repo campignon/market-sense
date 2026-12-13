@@ -60,7 +60,7 @@ function Panel.create(parent)
     return page
 end
 
-local function marketName(key)
+function Panel.marketName(key)
     if not key then return ns.L.marketUnknown end
     local region, rule, house = key:match("^([^/]+)/([^/]+)/([^/]+)$")
     return ns.L.currentMarket:format(region, ns.L[rule] or rule, ns.L[house] or house)
@@ -82,7 +82,7 @@ function Panel.refresh()
     if not page or not page:IsVisible() or not scanner.opened then return end
     local snapshot = ns.Storage.get(scanner.market)
     local summary = ns.Storage.lastSuccess(snapshot)
-    page.market:SetText(marketName(scanner.market))
+    page.market:SetText(Panel.marketName(scanner.market))
     page.last:SetText(summary and L.successDate:format(date(L.dateFormat, summary.at))
         or (snapshot and L.noSuccess or L.never))
     local details = ""

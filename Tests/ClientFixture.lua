@@ -3,10 +3,27 @@
 local function widget()
     local f = { scripts = {}, events = {}, shown = true }
     local function noop() end
-    for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetClampedToScreen", "SetBackdrop",
+    for _, method in ipairs({ "SetClampedToScreen", "SetBackdrop",
         "SetBackdropColor", "SetWidth", "SetJustifyH", "SetAutoFocus", "SetHitRectInsets",
-        "SetStatusBarTexture", "SetStatusBarColor", "SetAllPoints", "SetColorTexture", "SetAtlas",
-        "SetLooping", "SetDegrees", "SetDuration" }) do f[method] = noop end
+        "SetStatusBarTexture", "SetStatusBarColor", "SetAllPoints", "SetColorTexture",
+        "SetLooping", "SetDegrees", "SetDuration", "SetWordWrap", "SetHighlightTexture",
+        "SetNumeric", "ClearFocus" }) do f[method] = noop end
+    function f:SetWidth(w) self.w = w end
+    function f:SetPoint(point, ...)
+        self.points = self.points or {}
+        self.points[point] = {...}
+    end
+    function f:ClearAllPoints() self.points = nil end
+    function f:SetAtlas(atlas) self.atlas = atlas end
+    function f:SetTexCoord(...) self.texCoord = {...} end
+    function f:SetTexture(texture) self.texture = texture end
+    function f:SetupMenu(callback) self.menu = callback end
+    function f:SetVerticalScroll(offset)
+        self.offset = offset
+        if self.scripts.OnVerticalScroll then self.scripts.OnVerticalScroll(self, offset) end
+    end
+    function f:GetVerticalScroll() return self.offset or 0 end
+    function f:SetScrollChild(child) self.scrollChild = child end
     function f:SetSize(w, h) self.w, self.h = w, h end
     function f:SetHeight(h) self.h = h end
     function f:GetWidth() return self.w or 1600 end
@@ -26,9 +43,19 @@ local function widget()
     function f:SetMinMaxValues(low, high) self.low, self.high = low, high end
     function f:SetValue(value) self.value = value end
     function f:SetScript(event, callback) self.scripts[event] = callback end
+    function f:HookScript(event, callback)
+        local prior = self.scripts[event]
+        self.scripts[event] = function(...)
+            if prior then prior(...) end
+            callback(...)
+        end
+    end
     function f:RegisterEvent(event) self.events[event] = true end
     function f:UnregisterEvent(event) self.events[event] = nil end
-    function f:SetText(text) self.text = text end
+    function f:SetText(text)
+        self.text = text
+        if self.scripts.OnTextChanged then self.scripts.OnTextChanged(self, false) end
+    end
     function f:GetText() return self.text end
     function f:SetChecked(value) self.checked = value end
     function f:GetChecked() return self.checked end
@@ -77,6 +104,7 @@ return function(locale, saved)
     ITEM_SPELL_CHARGES_NONE = locale == "frFR" and "Pas de charges" or "No charges"
     SETTINGS_DEFAULTS = "Defaults"
     GetLocale = function() return locale or "enUS" end
+    UnitLevel = function() return env.level or 42 end
     GetCurrentRegionName = function() return env.region end
     UnitExists = function() return not env.noNPC end
     UnitFactionGroup = function(unit)
@@ -141,7 +169,7 @@ return function(locale, saved)
             local item = lookup(link)
             if item.cold then return nil end
             return item.name or "item", "item:" .. select(2, lookup(link)), item.quality, item.level, nil,
-                nil, nil, nil, nil, item.icon, item.vendor, item.class or 7, nil, item.bind
+                nil, nil, item.stack, nil, item.icon, item.vendor, item.class or 7, nil, item.bind
         end,
         RequestLoadItemDataByID = function(id) env.loads[id] = (env.loads[id] or 0) + 1 end,
         GetItemLinkByGUID = function() return env.guidLink end,

@@ -2,6 +2,16 @@
 
 MarketSense helps you decide whether to sell or disenchant an item in World of Warcraft Forever. Hover over it to compare the vendor price, buyout prices from your last Auction House scan and the materials you could get from disenchanting equipment.
 
+## Find resources to farm
+
+After a successful scan in **MarketSense**, select the **Opportunities** tab in the Auction House. The list shows stackable resources observed on ordinary outdoor creatures up to your level. Use the maximum level and zone filters to compare camps. The minimum buyout after commission must exceed the vendor price by at least 10%. An explicit zero vendor price needs only a positive net price.
+
+One sighting of the resource in a creature's loot is enough to show a location. Estimates need at least 15 looted corpses, 3 with the resource, and complete quantities for that creature. Hover over a creature to see the counts or over a dash to learn why an estimate is unavailable. Select another creature to update that resource's figures.
+
+Resources sort by estimated value per looted corpse, followed by those without estimates in descending net price order. You can also sort the whole list by net price or gain. Enter **Corpses looted per hour** to estimate units and proceeds for the selected resource at your pace. Samples can include group loot. The estimate assumes a sale at the observed minimum and excludes other loot, combat costs and deposits. A fresh scan updates the list. MarketSense includes the catalogue. [Data and calculations](docs/farming-data.md)
+
+Data from Everloot (https://everloot.app), CC BY-SA 4.0.
+
 ## Scan the Auction House
 
 Open the Auction House, select **MarketSense** and click **Scan Auction House**. You can switch tabs or search while the scan runs. Keep the Auction House open until MarketSense finishes saving prices. Opening the house or selecting the tab leaves the scanner idle. With the house open, `/marketsense` selects the tab.
@@ -78,7 +88,7 @@ Run the regression suite from the repository root with Lua and its standard libr
 
 ```sh
 lua Tests/run.lua
-python -B -m unittest discover -s Tests -p test_update_disenchant.py
+python -B -m unittest discover -s Tests -p "test_*.py"
 ```
 
 The suite tests pricing directly and loads the addon manifest against simulated WoW APIs. To benchmark the reader separately, run `lua Tests/Benchmark.lua`.
@@ -87,6 +97,7 @@ The suite tests pricing directly and loads the addon manifest against simulated 
 
 - [Architecture, pricing rules and benchmark results](docs/architecture.md)
 - [Disenchanting data and developer update procedure](docs/disenchanting-data.md)
+- [Farming catalogue and release refresh](docs/farming-data.md)
 - [In-game validation checklist and diagnostic reports](docs/testing/manual-validation.md)
 - [Deployment guide](docs/deployment.md)
 
@@ -94,4 +105,4 @@ The suite tests pricing directly and loads the addon manifest against simulated 
 
 Copyright (c) 2026 KeludOdebu. Starting with **v0.3.0**, MarketSense is licensed under the **GNU General Public License, version 3 only** (`GPL-3.0-only`). Versions 0.1.0 and 0.2.0 were released under MIT. [GPLv3](LICENSE) · [v0.1.0 license](https://github.com/campignon/market-sense/blob/v0.1.0/LICENSE) · [v0.2.0 license](https://github.com/campignon/market-sense/blob/v0.2.0/LICENSE)
 
-MarketSense bundles LibAHTab and LibStub for the Auction House tab. The disenchanting tables include contributions from DisenchantBuddy and numeric game data. The addon documents their origins, applicable terms and outstanding redistribution questions. [Third-party notices](MarketSense/THIRD_PARTY_NOTICES.md)
+MarketSense bundles LibAHTab and LibStub for the Auction House tabs. The farming catalogue combines Everloot observations with creature and item metadata from ForeverDB by Fatedfr. The disenchanting tables include contributions from DisenchantBuddy and numeric game data. The addon documents their origins, applicable terms and outstanding redistribution questions. [Third-party notices](MarketSense/THIRD_PARTY_NOTICES.md)

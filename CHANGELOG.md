@@ -6,6 +6,10 @@ The format is based on Keep a Changelog, and this project adheres to Semantic Ve
 
 ## [Unreleased]
 
+### Added
+
+- **Opportunities** compares farmable resources using local buyouts and Everloot observations. Filter by level or zone and compare camps from the first observed drop. Enter corpses looted per hour for estimates when a camp has at least 15 observations, three drops and complete quantities.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
